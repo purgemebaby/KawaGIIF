@@ -24,6 +24,8 @@ interface PartyLayerProps {
 	stageH: number;
 	/** Starts over with new spots instead of calling `onDone` (the editor preview). */
 	loop?: boolean;
+	/** An extra class for every pop-up (the green-screen key, for copies of a keyed meme). */
+	popClassName?: string;
 	onDone?: () => void;
 }
 
@@ -91,9 +93,11 @@ function PartyVideo({
 	src,
 	delay,
 	style,
+	popClass,
 }: {
 	src: string;
 	delay: number;
+	popClass: string;
 	style: CSSProperties;
 }) {
 	const ref = useRef<HTMLVideoElement>(null);
@@ -106,7 +110,7 @@ function PartyVideo({
 	return (
 		<video
 			ref={ref}
-			className="party-pop"
+			className={popClass}
 			src={src}
 			muted
 			loop
@@ -129,8 +133,10 @@ function PartyLayer({
 	stageW,
 	stageH,
 	loop = false,
+	popClassName,
 	onDone,
 }: PartyLayerProps) {
+	const popClass = popClassName ? `party-pop ${popClassName}` : 'party-pop';
 	const [round, setRound] = useState(0);
 	const onDoneRef = useRef(onDone);
 	onDoneRef.current = onDone;
@@ -164,11 +170,17 @@ function PartyLayer({
 					animationDelay: `${spot.delay}ms`,
 				} as CSSProperties;
 				return spot.video ? (
-					<PartyVideo key={i} src={spot.url} delay={spot.delay} style={style} />
+					<PartyVideo
+						key={i}
+						src={spot.url}
+						delay={spot.delay}
+						style={style}
+						popClass={popClass}
+					/>
 				) : (
 					<img
 						key={i}
-						className="party-pop"
+						className={popClass}
 						src={spot.url}
 						alt=""
 						draggable={false}

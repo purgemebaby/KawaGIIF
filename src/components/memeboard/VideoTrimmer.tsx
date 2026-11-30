@@ -7,6 +7,7 @@ import {
 	type PointerEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { clamp } from '../../lib/overlayGeometry';
 import { t } from '../../i18n';
 import type { MediaItem } from '../../lib/media';
 import { MIN_TRIM_MS, type Trim } from '../../lib/memeboard';
@@ -184,7 +185,7 @@ function VideoTrimmer({ video, trim, onChange }: VideoTrimmerProps) {
 
 	const msAt = (clientX: number) => {
 		const rect = trackRef.current!.getBoundingClientRect();
-		const at = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+		const at = clamp((clientX - rect.left) / rect.width, 0, 1);
 		return Math.round(at * durationMs);
 	};
 

@@ -8,7 +8,6 @@ import { useMediaFilters } from '../hooks/useMediaFilters';
 import { t } from '../i18n';
 import MediaFilterBar from './MediaFilterBar';
 import MediaThumb from './MediaThumb';
-import TagManager from './tags/TagManager';
 
 // Moving farther than this with the button held picks the animation up. A plain click does nothing.
 const DRAG_THRESHOLD_PX = 5;
@@ -38,10 +37,8 @@ function MediaSidebar({ wrap = false }: { wrap?: boolean }) {
 		filters,
 		setFilters,
 		filtered: filteredItems,
-		managingTags,
 		openTags,
-		closeTags,
-		toggleTag,
+		tagManager,
 	} = useMediaFilters(items);
 
 	const onMouseDown = (e: React.MouseEvent, mediaId: string) => {
@@ -124,13 +121,7 @@ function MediaSidebar({ wrap = false }: { wrap?: boolean }) {
 				</div>
 			)}
 
-			{managingTags && (
-				<TagManager
-					activeFilters={filters.tags}
-					onToggleFilter={toggleTag}
-					onClose={closeTags}
-				/>
-			)}
+			{tagManager}
 
 			{dialogs}
 		</div>

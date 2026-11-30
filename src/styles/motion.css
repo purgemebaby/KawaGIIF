@@ -196,20 +196,20 @@
 @keyframes kg-music-sway {
 	0%,
 	100% {
-		rotate: -4deg;
+		rotate: -2deg;
 		translate: 0 0;
 	}
 	25% {
 		rotate: 0deg;
-		translate: 0 5px;
+		translate: 0 2px;
 	}
 	50% {
-		rotate: 4deg;
+		rotate: 2deg;
 		translate: 0 0;
 	}
 	75% {
 		rotate: 0deg;
-		translate: 0 5px;
+		translate: 0 2px;
 	}
 }
 
@@ -225,15 +225,15 @@
 			rotate(calc(var(--note-tilt) * 0.3));
 	}
 	50% {
-		transform: translate(calc(var(--note-drift) * 55% + 20%), -150%) scale(1)
+		transform: translate(calc(var(--note-drift) * 45% + 12%), -110%) scale(1)
 			rotate(calc(var(--note-tilt) * -0.3));
 	}
 	70% {
-		opacity: 1;
+		opacity: 0.9;
 	}
 	100% {
 		opacity: 0;
-		transform: translate(calc(var(--note-drift) * 100%), -290%) scale(0.85)
+		transform: translate(calc(var(--note-drift) * 80%), -210%) scale(0.85)
 			rotate(var(--note-tilt));
 	}
 }

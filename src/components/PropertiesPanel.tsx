@@ -2,9 +2,12 @@ import { useRef } from 'react';
 import { invoke } from '../lib/ipc';
 import { loadPlacedMedia, type PlacedMedia } from '../lib/placed';
 import { STATIC_TYPES } from '../lib/media';
+import { useMediaEffects } from '../hooks/useMediaEffects';
+import { useMediaUrl } from '../hooks/useMediaUrl';
 import { usePlacedMedia } from '../hooks/usePlacedMedia';
 import { useTauriEvent } from '../hooks/useTauriEvent';
 import { t } from '../i18n';
+import MediaEffectsToggles from './MediaEffectsToggles';
 import Slider from './ui/Slider';
 import SketchIcon from './ui/SketchIcon';
 
@@ -30,6 +33,12 @@ function PropertiesPanel({
 		mediaType,
 	} = usePlacedMedia(selectedId);
 	const sliderMovedAt = useRef(0);
+	const mediaUrl = useMediaUrl(placed?.media_id);
+	const effects = useMediaEffects(
+		mediaUrl,
+		mediaType,
+		placed?.chroma_key ?? null,
+	);
 
 	// the rotate sphere on the desktop turns the item too: the slider follows it
 	useTauriEvent<string>('overlay-geometry-changed', (id) => {
@@ -70,6 +79,18 @@ function PropertiesPanel({
 		sliderMovedAt.current = performance.now();
 		setPlaced({ ...placed, rotation: snapped });
 		invoke('set_item_rotation', { instanceId: selectedId, rotation: snapped });
+		onEdited?.();
+	};
+
+	const setChromaKey = (chromaKey: boolean | null) => {
+		setPlaced({ ...placed, chroma_key: chromaKey });
+		invoke('set_item_chroma_key', { instanceId: selectedId, chromaKey });
+		onEdited?.();
+	};
+
+	const setSticker = (sticker: boolean) => {
+		setPlaced({ ...placed, sticker });
+		invoke('set_item_sticker', { instanceId: selectedId, sticker });
 		onEdited?.();
 	};
 
@@ -119,6 +140,13 @@ function PropertiesPanel({
 				onChange={setRotation}
 				onReset={() => setRotation(0)}
 				resetLabel={t.properties.resetOne(t.properties.rotation)}
+			/>
+
+			<MediaEffectsToggles
+				effects={effects}
+				sticker={placed.sticker ?? false}
+				onChromaChange={setChromaKey}
+				onStickerChange={setSticker}
 			/>
 
 			<button

@@ -88,6 +88,12 @@ pub enum AppError {
 
     #[error("Only GIF, PNG or JPEG images are allowed")]
     UnsupportedImage,
+
+    #[error("Discord isn't available in this build")]
+    DiscordUnavailable,
+
+    #[error("Discord: {0}")]
+    Discord(String),
 }
 
 

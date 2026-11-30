@@ -33,6 +33,7 @@ function MediaFilterBar({
 					{ value: 'all', label: t.storage.types.all },
 					{ value: 'gif', label: t.storage.types.gif },
 					{ value: 'mp4', label: t.storage.types.mp4 },
+					{ value: 'webm', label: t.storage.types.webm },
 					{ value: 'jpeg', label: t.storage.types.jpeg },
 					{ value: 'png', label: t.storage.types.png },
 					{ value: 'webp', label: t.storage.types.webp },

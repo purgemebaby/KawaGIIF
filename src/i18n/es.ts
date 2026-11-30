@@ -11,6 +11,7 @@ export const es: Strings = {
 		storage: 'Biblioteca',
 		editor: 'Editor',
 		memeboard: 'Memeboard',
+		party: 'Party',
 		settings: 'Ajustes',
 		backHome: 'Volver al inicio',
 		title: 'Navegación principal',
@@ -78,6 +79,7 @@ export const es: Strings = {
 			all: 'Todos',
 			gif: 'GIF',
 			mp4: 'MP4',
+			webm: 'WEBM',
 			jpeg: 'JPEG',
 			png: 'PNG',
 			webp: 'WEBP',
@@ -206,6 +208,14 @@ export const es: Strings = {
 		},
 	},
 
+	mediaEffects: {
+		chroma: 'Quitar fondo verde',
+		detected: 'Se ha detectado un fondo verde.',
+		notDetected: 'No se ha detectado fondo verde.',
+		sticker: 'Contorno de pegatina',
+		stickerHint: 'Un borde blanco alrededor de la imagen, como una pegatina.',
+	},
+
 	properties: {
 		empty:
 			'Selecciona una animación del escritorio para editar sus propiedades.',
@@ -252,7 +262,6 @@ export const es: Strings = {
 		editor: {
 			titleNew: 'Nuevo meme',
 			titleEdit: 'Editar meme',
-			media: 'Qué muestra y qué suena',
 			name: 'Nombre',
 			visual: 'Multimedia',
 			sound: 'Sonido',
@@ -317,8 +326,13 @@ export const es: Strings = {
 			intensity: 'Intensidad',
 			dvdColors: 'Cambiar de color en cada rebote',
 			partyCount: 'Pop-ups',
+			partyMix: 'Hecho de',
+			partyMixes: { random: 'Memes al azar', same: 'Copias de este meme' },
+			bounceHeight: 'Altura del salto',
+			bounceHop: 'Duración del salto',
+			bounceSquash: 'Aplastado al caer',
 			partyInfo:
-				'Pop-ups diminutos de todos tus memes guardados, por toda la pantalla. Su sonido suena como siempre.',
+				'Pop-ups diminutos por toda la pantalla: tus memes guardados al azar, o copias de este. Su sonido suena como siempre.',
 			corner: 'Esquina',
 			margin: 'Margen con los bordes',
 			comboStep: 'Las llamas crecen cada',
@@ -413,6 +427,101 @@ export const es: Strings = {
 		},
 	},
 
+	party: {
+		title: 'Party',
+		unavailable: 'Party necesita la versión de KawaGIIF con Discord.',
+		hero: {
+			title: 'Que tu llamada lance memes en tu pantalla',
+			pitch:
+				'Conecta Discord y tus amigos de la llamada eligen memes de tu Memeboard. Tú decides quién puede.',
+			steps: [
+				'Activa compartir y entra en una llamada de voz',
+				'Tus amigos se unen desde tu perfil de Discord o desde su Party',
+				'Eligen un meme, salta en tu pantalla y la llamada lo oye',
+			],
+			connect: 'Conectar con Discord',
+			connecting: 'Esperando a Discord…',
+			retry: 'Reintentar',
+			joinWaiting: 'Un amigo te ha invitado: conéctate para unirte.',
+		},
+		connectedAs: (name: string) => `Conectado como ${name}`,
+		signOut: 'Cerrar sesión',
+		yours: 'Tu party',
+		sharing: {
+			label: 'Dejar que mis amigos lancen mis memes',
+			hint: 'Tus amigos de la llamada se unen y eligen un meme.',
+		},
+		sharingInfo:
+			'El sonido llega a la llamada por la salida de sonido de la Memeboard (elige VB-Cable). La imagen solo se ve si compartes pantalla.',
+		sharedCount: (shown: number, total: number) =>
+			`${shown} de ${total} memes caben en la lista que ven tus amigos.`,
+		limitNote:
+			'De momento Discord limita el número de memes que se pueden invocar.',
+		voice: {
+			call: 'En tu llamada',
+			none: 'No estás en una llamada de voz, así que nadie puede lanzar memes ahora.',
+		},
+		requests: 'Quieren lanzar tus memes',
+		inCall: 'en tu llamada',
+		notInCall: 'no está en tu llamada',
+		asksToJoin: 'quiere unirse',
+		answers: {
+			call: 'Esta llamada',
+			always: 'Siempre',
+			deny: 'Denegar',
+			block: 'Bloquear',
+		},
+		answerHints: {
+			call: 'Permitido en esta llamada; en la siguiente volverá a pedirlo.',
+			always: 'Permitido en cualquier llamada contigo.',
+			deny: 'Ahora no. Puede volver a pedirlo.',
+			block: 'No podrá volver a pedirlo.',
+		},
+		allowed: 'Permitidos',
+		blocked: 'Bloqueados',
+		modes: { eachCall: 'Pedir permiso', always: 'Siempre' },
+		modeHint:
+			'Pulsa para cambiar entre pedir permiso en cada llamada nueva y siempre.',
+		approvedNow: 'Aprobado en esta llamada',
+		forget: (name: string) => `Olvidar a ${name}`,
+		unknownUser: (id: string) => `Usuario …${id.slice(-4)}`,
+		nobody: 'Nadie todavía.',
+		joined: 'Memeboards a las que te has unido',
+		joinedEmpty:
+			'Únete a la Memeboard de un amigo desde su perfil de Discord, o pide unirte desde tu lista de amigos.',
+		boardOf: (name: string) => `Memes de ${name}`,
+		fireHint: 'Pulsa un meme para lanzarlo en su pantalla.',
+		boardEmpty: 'Todavía no tiene memes.',
+		leave: 'Salir',
+		friends: 'Amigos',
+		friendsEmpty: 'Aquí salen tus amigos de Discord.',
+		sharingNow: 'Compartiendo memes',
+		online: 'En línea',
+		offline: 'Desconectado',
+		askToJoin: 'Pedir unirme',
+		asked: 'Pedido',
+		joinedBadge: 'Dentro',
+		offlineCount: (n: number) => `${n} desconectados`,
+		kinds: {
+			gif: 'GIF',
+			image: 'Imagen',
+			video: 'Vídeo',
+			audio: 'Solo sonido',
+		},
+		notices: {
+			sent: 'Enviado',
+			rate_limited:
+				'Se ha alcanzado el límite de Discord para KawaGIIF. Inténtalo más tarde.',
+			send_failed: 'No se ha podido enviar.',
+			join_failed: 'No se ha podido entrar en esa Memeboard.',
+			host_left: 'Tu amigo ha dejado de compartir sus memes.',
+			login_failed: 'No se ha podido iniciar sesión con Discord.',
+			host_failed: 'No se ha podido abrir tu Memeboard en Discord.',
+			request_sent: 'Has pedido unirte. Esperando su respuesta.',
+			request_failed: 'No se ha podido pedir unirte.',
+		},
+	},
+
 	settings: {
 		title: 'Ajustes',
 		sections: {
@@ -478,6 +587,7 @@ export const es: Strings = {
 			label: 'Animaciones de navegación',
 			hint: 'Las pantallas cambian al instante y la mascota se queda quieta cuando esta opción está desactivada.',
 		},
+		version: (version: string) => `KawaGIIF v${version}`,
 		showMascot: {
 			label: 'Mostrar mascota',
 			hint: 'La chibi de Inicio, Ajustes, el Editor y la Biblioteca vacía.',

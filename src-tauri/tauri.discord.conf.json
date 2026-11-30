@@ -1,0 +1,8 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "resources": {
+      "vendor/discord/discord_partner_sdk.dll": "discord_partner_sdk.dll"
+    }
+  }
+}

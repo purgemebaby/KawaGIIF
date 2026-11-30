@@ -5,6 +5,7 @@ import { invoke } from '../lib/ipc';
 import { isImageType, isVideoType } from '../lib/media';
 import { prefersReducedMotion } from '../lib/navAnimations';
 import { useMediaUrl } from '../hooks/useMediaUrl';
+import { useMediaEffects } from '../hooks/useMediaEffects';
 import { useTauriEvent } from '../hooks/useTauriEvent';
 import { useDeleteShortcut } from '../hooks/useDeleteShortcut';
 import { useEditHandles } from '../hooks/useEditHandles';
@@ -52,6 +53,8 @@ function OverlayItemApp() {
 	const [opacity, setOpacity] = useState(1);
 	const [playbackRate, setPlaybackRate] = useState(1);
 	const [rotation, setRotation] = useState(0);
+	const [chromaKey, setChromaKey] = useState<boolean | null>(null);
+	const [sticker, setSticker] = useState(false);
 	const [selected, setSelected] = useState(false);
 	const [editMode, setEditMode] = useState(false);
 	const [resolved, setResolved] = useState(false);
@@ -62,6 +65,7 @@ function OverlayItemApp() {
 	const { item, mediaType } = usePlacedMedia(instanceId);
 	const mediaId = item?.media_id ?? null;
 	const mediaUrl = useMediaUrl(mediaId);
+	const effects = useMediaEffects(mediaUrl, mediaType, chromaKey, sticker);
 	const naturalRef = useRef<{ w: number; h: number } | null>(null);
 	const mediaWrapRef = useRef<HTMLDivElement>(null);
 	const popRef = useRef<HTMLDivElement>(null);
@@ -125,6 +129,8 @@ function OverlayItemApp() {
 		setOpacity(item.opacity);
 		setPlaybackRate(item.playback_rate ?? 1);
 		setRotation(item.rotation ?? 0);
+		setChromaKey(item.chroma_key ?? null);
+		setSticker(item.sticker ?? false);
 	}, [item]);
 
 	// Media that fails or reports no size never gets an entrance: show it plainly instead of staying hidden.
@@ -172,6 +178,20 @@ function OverlayItemApp() {
 		},
 		'self',
 	);
+	useTauriEvent<ItemValueChanged<boolean | null>>(
+		'item-chroma-key-changed',
+		(payload) => {
+			if (payload.instance_id === instanceId) setChromaKey(payload.value);
+		},
+		'self',
+	);
+	useTauriEvent<ItemValueChanged<boolean>>(
+		'item-sticker-changed',
+		(payload) => {
+			if (payload.instance_id === instanceId) setSticker(payload.value);
+		},
+		'self',
+	);
 	// the stored item is already reset by `reset_placed_media`. The refit restores the window size
 	useTauriEvent<string>(
 		'item-reset',
@@ -180,6 +200,8 @@ function OverlayItemApp() {
 			setOpacity(1);
 			setPlaybackRate(1);
 			setRotation(0);
+			setChromaKey(null);
+			setSticker(false);
 			const natural = naturalRef.current;
 			if (natural) fitTo(natural.w, natural.h);
 		},
@@ -267,6 +289,7 @@ function OverlayItemApp() {
 						{mediaUrl && isVideoType(mediaType) && (
 							<video
 								src={mediaUrl}
+								className={effects.className}
 								autoPlay
 								loop
 								muted
@@ -287,7 +310,11 @@ function OverlayItemApp() {
 							<GifCanvasPlayer
 								src={mediaUrl}
 								speedMultiplier={playbackRate}
-								className="overlay-media"
+								className={
+									effects.className
+										? `overlay-media ${effects.className}`
+										: 'overlay-media'
+								}
 								onNaturalSize={reportNaturalSize}
 							/>
 						)}
@@ -295,6 +322,7 @@ function OverlayItemApp() {
 							<img
 								src={mediaUrl}
 								alt=""
+								className={effects.className}
 								draggable={false}
 								onError={revealMedia}
 								onLoad={(e) =>

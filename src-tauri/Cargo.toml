@@ -39,6 +39,9 @@ gif = "0.14"
 tauri-plugin-updater = { version = "~2.12.0", default-features = false, features = ["rustls-tls", "system-proxy"] }
 symphonia = { version = "0.5", default-features = false, features = ["mp3", "wav", "pcm", "ogg", "vorbis"] }
 rodio = { version = "0.23", default-features = false, features = ["playback", "mp3", "wav", "vorbis", "mp4"] }
+# the Discord Social SDK DLL is opened at runtime, so builds without it still work (the Discord section is just off)
+libloading = "0.8"
+base64 = "0.22"
 
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.38"
@@ -46,6 +49,7 @@ windows = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
+    "Win32_Security_Cryptography",
     "Win32_UI_Accessibility",
     "Win32_UI_HiDpi",
     "Win32_UI_Input_KeyboardAndMouse",

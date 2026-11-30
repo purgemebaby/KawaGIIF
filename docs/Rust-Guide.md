@@ -170,6 +170,71 @@ string) is emitted. Home shows a card; the user's click runs
 `install_update`, which downloads, installs passively and restarts the
 app. Nothing is ever installed without that click.
 
+### 4.7 Party: firing from a Discord call
+
+`discord::start` (end of `setup()`) opens `discord_partner_sdk.dll` with
+libloading. It looks in the resources folder, next to the exe, and in
+`src-tauri/vendor/discord/` in debug builds. If the DLL is missing, or
+`discord::APP_ID` is still 0, the Party section only reports `unavailable`
+and nothing else runs. Otherwise one `kawagiif-discord` thread owns the
+SDK client: it pumps `Discord_RunCallbacks` every 16 ms, every SDK
+callback becomes an `Event` on that thread, and the commands below
+arrive through a channel.
+
+1. **Sign in.** OAuth with PKCE, through the Discord overlay or the
+   browser. The refresh token is kept encrypted with DPAPI in
+   `discord.bin`; later launches refresh it and `Connect`.
+2. **Host.** With "Let friends fire my memes" on and the client
+   `Ready`, the host creates or joins its lobby (the secret lives in
+   `discord.json`). The meme list goes on the host's **own member
+   metadata** (and the lobby's, for round-11 guests): `v` = `2`,
+   `host`, `total` and `memes`, `[[shortId, name, kind, previewHash], …]`
+   in board order, at most 850 characters. It can't live only on the
+   lobby: any `CreateOrJoinLobby`, a guest's too, overwrites the lobby's
+   metadata. The Rich Presence carries a public party and the secret as
+   the join secret.
+3. **Join.** A friend clicks Join on our profile, or asks from their
+   Party (`SendActivityJoinRequest` → our `ActivityInviteCreated` → we
+   reply with `SendActivityJoinRequestReply` once they're allowed → they
+   `AcceptActivityInvite` and get the secret). Discord starts their
+   KawaGIIF (`RegisterLaunchCommand`) or hands the secret to the running
+   one, and `discord-open` moves the window to Party. The guest joins
+   with member metadata `has` (the preview keys it already caches for
+   that secret) and waits up to 8 s for the host's list. A guest can be
+   in several lobbies at once.
+4. **Previews.** Each shared meme gets a 32 px JPEG (`discord::preview`,
+   from the library thumbnail) and a 4-hex hash. When a member is
+   allowed, the host sends the previews they lack as `kg1:thumbs:`
+   messages, `id-hash:base64` entries joined by `;`, as many as fit in
+   2000 characters. The guest keeps them in `discord-thumbs.json`. A 429
+   pauses previews for the session; fires go on.
+5. **Fire.** A click sends one lobby message, `kg1:fire:<shortId>`. The
+   host checks that it came from its own lobby, from someone in its
+   voice call (when Discord says who is) and allowed for this call, then
+   calls `memeboard::fire_short_in_background`. That goes through `fire`,
+   so cooldown, memory and "memes at once" apply as with a hotkey.
+
+**Who may fire.** `discord.json` keeps the allowed people, each
+`each_call` (one approval lasts the current call) or "always", and the
+blocked ones. Anyone else becomes a request: *this call*, *always*,
+*deny* (dismissed, nothing stored) or *block*. The call comes from the
+Discord client: `DiscordClientVoiceChannelSelected` gives our voice
+channel and `GetDiscordClientGuildVoiceChannel` its members (kept up to
+date by the member added/removed callbacks). A new channel clears the
+per-call approvals. When Discord won't say who's in the call (a DM
+call, or no access), the allowlist alone decides.
+
+**Friends.** `GetRelationships` gives the Discord friends: avatar,
+status, and whether their KawaGIIF presence has a party (they're
+sharing). It's read when the client is ready, 2 s after Discord reports
+a change, and every 20 s.
+
+Until Discord approves "Comms Access", lobby messages and lobby
+creates/joins are limited to 100 every 2 h for the whole app. So each
+fire costs exactly one message, previews go once per member, the list is
+rewritten at most once a minute and only when it changed, and a 429 is
+shown as `rate_limited`.
+
 ---
 
 ## 5. Windows API
@@ -214,6 +279,8 @@ from the any-foreground hook (a click on the control window raises it).
 | `pickup-ended`               | `carry_with_cursor` (button released)            | one overlay  | `useSwing` (`"self"`)                                |
 | `item-opacity-changed`       | `update_item` via `set_item_opacity`             | one overlay  | `OverlayItemApp` (`"self"`)                          |
 | `item-playback-rate-changed` | `update_item` via `set_item_playback_rate`       | one overlay  | `OverlayItemApp` (`"self"`)                          |
+| `item-chroma-key-changed`    | `update_item` via `set_item_chroma_key`          | one overlay  | `OverlayItemApp` (`"self"`)                          |
+| `item-sticker-changed`       | `update_item` via `set_item_sticker`             | one overlay  | `OverlayItemApp` (`"self"`)                          |
 | `item-reset`                 | `reset_placed_media`                              | one overlay  | `OverlayItemApp` (`"self"`) → refits                 |
 | `click-through-changed`      | `template::toggle_click_through_release`         | each overlay | (not consumed yet)                                   |
 | `update-available`           | `updater::check_in_background`                   | all          | Home (update card)                                   |
@@ -224,6 +291,9 @@ from the any-foreground hook (a click on the control window raises it).
 | `meme-end`                   | `memeboard::fire` (evicted instance id)          | MEME-STAGE   | `MemeStageApp` (`"self"`) → drops that layer         |
 | `meme-clear`                 | `memeboard::stop_all`                            | MEME-STAGE   | `MemeStageApp` (`"self"`) → empties the stage        |
 | `meme-hotkey-recorded`       | `memeboard::start_hotkeys` (`"Win+DigitN"`)      | all          | `HotkeyField` while recording (Win + a digit never reaches the page) |
+| `discord-changed`            | `discord::Session::publish_view` (`DiscordView`) | all          | `useDiscord` (the whole Party section)               |
+| `discord-notice`             | `discord::Session::notice`                       | all          | `PartyScreen` (toast: `sent`, `rate_limited`, `send_failed`, `join_failed`, `host_left`, `login_failed`, `host_failed`, `request_sent`, `request_failed`) |
+| `discord-open`               | `discord::Session::on_join_secret`               | all          | `ControlApp` → navigates to Party                    |
 
 `emit` broadcasts to every window. For per-overlay events Rust uses `emit_to`
 **and** React listens with `listenToSelf` (`getCurrentWebviewWindow().listen`).
@@ -264,7 +334,7 @@ media file is gone or no slot was free); its payload is
 | Command | Args | Returns |
 |---|---|---|
 | `find_reimports` | `paths: Vec<PathBuf>` | `Vec<String>` (the given paths whose file is already in the library, matched on `MediaItem.source_path`) |
-| `import_media` | `paths: Vec<PathBuf>, replace_existing: bool` (React sends `{ paths, replaceExisting }`) | `AppResult<ImportResult>` = `{ items, rejected }` (new and replaced items; `rejected` lists the file names whose real content (`sniff_bytes`: PNG/JPEG/GIF/WEBP/MP4 signatures, `<svg` for SVG) does not match the extension, which are not imported and which the Library shows in a notice; a path already in the library is replaced when `replace_existing` (same id, tags, name and placements; new stored file, old one deleted), else skipped; names are stored without the extension, and a name already used becomes `name (2)`; entries saved with an extension are stripped once on load) |
+| `import_media` | `paths: Vec<PathBuf>, replace_existing: bool` (React sends `{ paths, replaceExisting }`) | `AppResult<ImportResult>` = `{ items, rejected }` (new and replaced items; `rejected` lists the file names whose real content (`sniff_bytes`: PNG/JPEG/GIF/WEBP/MP4 signatures, the EBML header with a `webm` doc type, `<svg` for SVG) does not match the extension, which are not imported and which the Library shows in a notice; a path already in the library is replaced when `replace_existing` (same id, tags, name and placements; new stored file, old one deleted), else skipped; names are stored without the extension, and a name already used becomes `name (2)`; entries saved with an extension are stripped once on load) |
 | `rename_media` | `id: Uuid, name: String` | `AppResult<()>` (trims, collapses spaces, max 120 chars, empty is an error; sets `original_file_name` only, never touches files) |
 | `list_media` | — | `Vec<MediaItem>` (`missing: true` when the file is gone; never stored) |
 | `update_media_tags` | `id: Uuid, tags: Vec<String>` | `AppResult<()>` |
@@ -275,10 +345,10 @@ media file is gone or no slot was free); its payload is
 | `delete_media` | `ids: Vec<Uuid>, force: bool` | `AppResult<usize>` (files deleted) |
 | `get_media_path` | `id: Uuid` | `AppResult<String>` (the overlays use it; tiles build URLs from `get_media_dirs`) |
 | `get_media_dirs` (media_thumbs.rs) | — | `MediaDirs` (`{ media, thumbs }`: the library and thumbnail folders) |
-| `save_video_thumb` (media_thumbs.rs) | raw body: a WEBP poster (≤ 512 KB, longest side ≤ 320 px); header `media-id` | `AppResult<()>` (MP4 items only) |
+| `save_video_thumb` (media_thumbs.rs) | raw body: a WEBP poster (≤ 512 KB, longest side ≤ 320 px); header `media-id` | `AppResult<()>` (MP4 and WebM items only) |
 | `get_file_size` | `path: PathBuf` | `AppResult<u64>` |
 
-Thumbnails live in `thumbs/<stored stem>.webp` (longest side 320 px, lossless WEBP; a GIF or animated WEBP shows its first frame). Rust makes them for PNG/JPEG/WEBP/GIF after an import and, at startup, for any item missing one (pruning the orphans); the frontend draws MP4 posters and sends them with `save_video_thumb`. SVG and audio have none. They go with their media file on delete and re-import.
+Thumbnails live in `thumbs/<stored stem>.webp` (longest side 320 px, lossless WEBP; a GIF or animated WEBP shows its first frame). Rust makes them for PNG/JPEG/WEBP/GIF after an import and, at startup, for any item missing one (pruning the orphans); the frontend draws MP4 and WebM posters (WebM keeps its transparency) and sends them with `save_video_thumb`. SVG and audio have none. They go with their media file on delete and re-import.
 
 `MediaItem.original_file_name` is the editable display name (kept under that name to avoid a migration). `MediaItem.source_path` is the canonicalized, lowercased path of the imported file (`Option`, absent in old indexes), used to detect a re-import.
 
@@ -305,13 +375,27 @@ Thumbnails live in `thumbs/<stored stem>.webp` (longest side 320 px, lossless WE
 | `set_meme_max_concurrent` | `count: u32` (1..=10) | `AppResult<()>` |
 | `meme_stage_idle` | — | `()` (the stage has no layer left: hides it unless a sound-only meme still counts as playing) |
 
+**discord/mod.rs**
+| Command | Args | Returns |
+|---|---|---|
+| `discord_status` | — | `DiscordView` (`phase`: `unavailable`, `logged_out`, `authorizing`, `connecting`, `ready`, `error`; user, sharing, `requests`, `allowed` (with `eachCall`/`approved`), `blocked`, joined boards as `guests` (memes with `kind` and `thumb`), `friends`, `voice` (`unknown`/`none`/`call`), `callMembers`) |
+| `discord_login` / `discord_logout` | — | `AppResult<()>` (results come back as `discord-changed`) |
+| `discord_set_sharing` | `on: bool` | `AppResult<()>` (saved in `discord.json`; opens or leaves our lobby) |
+| `discord_set_permission` | `userId: String, permission: "always" \| "each_call" \| "block" \| "forget"` | `AppResult<()>` |
+| `discord_answer_request` | `userId: String, answer: "call" \| "always" \| "deny" \| "block"` | `AppResult<()>` (also answers their join request, if they sent one) |
+| `discord_request_join` | `userId: String` | `AppResult<()>` (asks a sharing friend to let us in) |
+| `discord_fire_remote` | `lobbyId: String, memeId: String` (8 lowercase hex digits) | `AppResult<()>` (one lobby message; a second click on the same meme within 1 s is dropped) |
+| `discord_leave` | `lobbyId: String` | `AppResult<()>` (leaves that friend's lobby) |
+
+Without the SDK every command but `discord_status` returns `DiscordUnavailable`.
+
 **meme_path.rs**
 | Command | Args | Returns |
 |---|---|---|
 | `simplify_meme_path` | `points: Vec<PathPoint>, width: f64, height: f64` (the path drawn on the editor preview, fractions of it; the preview size in px) | `Vec<PathPoint>` (thinned with Visvalingam-Whyatt to triangles ≥ 40 px² and at most 240 points) |
 | `list_monitors` (window_manager.rs) | — | `AppResult<Vec<MonitorInfo>>` (`{ name, width, height, primary }`, physical px) |
 
-Memes live in `%LOCALAPPDATA%\KawaGIIF\memeboard.json`. A meme lasts as long as its sound (an MP4's own track, decoded by the audio thread so it follows the output device), else its `duration_ms` or one GIF loop, never more than 20 s; a faster random speed shortens it. A video can be cut to a part (`trim: { start_ms, end_ms }`): the stage loops that part and the audio thread plays its own track from `start_ms` for the part's length (`Sound.start` / `Sound.clip`), so a cut video lasts as long as its part. `KawaGIIF.exe --fire-meme <id|name>` fires one from outside (a second launch passes its args through the single-instance plugin).
+Memes live in `%LOCALAPPDATA%\KawaGIIF\memeboard.json`. A meme lasts as long as its sound (an MP4's own track, decoded by the audio thread so it follows the output device; a WebM's own track, mostly Opus, isn't played, so a WebM meme takes a sound of its own), else its `duration_ms` or one GIF loop, never more than 20 s; a faster random speed shortens it. A video can be cut to a part (`trim: { start_ms, end_ms }`): the stage loops that part and the audio thread plays its own track from `start_ms` for the part's length (`Sound.start` / `Sound.clip`), so a cut video lasts as long as its part. `KawaGIIF.exe --fire-meme <id|name>` fires one from outside (a second launch passes its args through the single-instance plugin).
 
 **template.rs**
 | Command | Args | Returns |
@@ -329,6 +413,8 @@ Memes live in `%LOCALAPPDATA%\KawaGIIF\memeboard.json`. A meme lasts as long as 
 | `get_slot_info` | (caller window) | `Option<SlotInfo { instance_id, arrival }>` (not consumed; the overlay plays its entrance once per instance) |
 | `get_editor_status` | — | `EditorStatus` (`edit_mode` = editing is active right now, not just intended) |
 | `set_item_opacity` | `instance_id: Uuid, opacity: f32` | `()` |
+| `set_item_chroma_key` | `instance_id: Uuid, chroma_key: Option<bool>` | `()` (`null` follows the green-screen detection) |
+| `set_item_sticker` | `instance_id: Uuid, sticker: bool` | `()` (a white outline around the picture) |
 | `set_item_playback_rate` | `instance_id: Uuid, playback_rate: f32` | `()` |
 | `rotate_overlay` | `rotation: f32, width: u32, height: u32` (caller window) | `AppResult<()>` (stores the rotation; the overlay sends the window size that fits the rotated media, applied keeping the centre) |
 | `reset_placed_media` | `instance_id: Uuid` | `Option<PlacedMedia>` (opacity 1, speed 1, rotation 0, `auto_sized` reopened; emits `item-reset` and the overlay refits) |

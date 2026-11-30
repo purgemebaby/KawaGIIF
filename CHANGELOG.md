@@ -6,6 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Party: memes from a Discord call.** A new section on the home ring. Connect Discord, turn on "Let friends fire my memes" and stay in a voice call: friends click Join on your Discord profile (or ask to join from their own Party), see your memes with tiny previews and click one to play it on your PC as if you had pressed its shortcut. The sound reaches the call through the Memeboard sound output (pick VB-Cable), and the image is seen if you share your screen.
+  - Only people in your voice call can fire, when Discord says who's in it. Each request can be allowed for this call, always, denied or blocked; allowed people are "ask for permission" (asked again in every new call) or "always", and you can switch or forget them any time.
+  - Your Discord friends are listed with their avatar and status, who is in your call, and who is sharing a memeboard you can ask to join. You can be in several friends' memeboards at once.
+  - Friends need KawaGIIF too. For now Discord limits how many memes can be fired (each meme is one message; previews are sent once per friend).
+  - Built on the Discord Social SDK, which is loaded only if its DLL is present: a build without it works as before.
+- **Party animation: copies of this meme.** Besides tiny pop-ups of your saved memes at random, a Party can now be made of copies of the meme itself.
+- **Bounce settings.** The Bounce animation gets its hop height, hop time and how much it squashes on landing.
+- **The version in Settings**, under the side column.
+- **Remove green screen.** Memes and placed animations detect a green-screen background on their own and key it out; a checkbox in the meme editor and in the Editor's properties turns it on or off.
+- **Sticker outline.** A checkbox beside it draws a white border around the picture's shape, like a sticker.
+- **Animated PNG (APNG)**, `.png` or `.apng`: it keeps its animation (the automatic shrink used to flatten big ones to their first frame), animates in the Library on hover and a meme lasts one loop of it.
+- **WebM videos**, transparent ones included (VP8, VP9 or AV1), in the Library, the Editor and memes. Their own sound isn't played: a WebM meme takes a sound of its own.
+
+### Changed
+
+- The Library's music mascot is a new drawing, with a calmer sway and fewer, slower notes.
+- The meme editor's first block loses its "What it shows and plays" title.
+
+### Fixed
+
+- The Memeboard screen can be previewed in a plain browser again (the browser mock was missing its settings).
+
 ## [0.1.3] - 2026-11-23
 
 ### Added

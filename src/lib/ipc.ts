@@ -1,3 +1,4 @@
+import { getVersion } from '@tauri-apps/api/app';
 import {
 	invoke as tauriInvoke,
 	convertFileSrc as tauriConvertFileSrc,
@@ -41,7 +42,10 @@ const MOCK_CONFIG = {
 	ui_zoom: 1,
 	nav_animations: true,
 	show_mascot: true,
-	language: 'en',
+	language: new URLSearchParams(location.search).get('lang') ?? 'en',
+	audio_output: { mode: 'default' },
+	meme_volume: 0.8,
+	meme_max_concurrent: 1,
 };
 
 /** A meme for the browser preview, shaped like memeboard.rs `MemeView`. */
@@ -124,7 +128,17 @@ const MOCK_RESPONSES: Record<string, unknown> = {
 	],
 	check_hotkey: null,
 	get_media_dirs: { media: 'C:/mock/media', thumbs: 'C:/mock/thumbs' },
+	// `?discord=demo` shows a signed-in Party with requests, friends and two joined boards; `?discord=off` the
+	// signed-out hero; nothing, "unavailable" (a build without the SDK)
+	discord_status: mockDiscord(
+		new URLSearchParams(location.search).get('discord'),
+	),
 };
+
+/** The app's version (Cargo's), or the package version in the browser mock. */
+export function appVersion(): Promise<string> {
+	return IS_TAURI ? getVersion() : Promise.resolve('0.1.3');
+}
 
 // Mocks that compute a value from their args, mirroring the Rust clamping.
 const MOCK_HANDLERS: Record<
@@ -188,3 +202,138 @@ const PLACEHOLDER_IMAGE =
        <circle cx="50" cy="50" r="26" fill="#a97bff" opacity="0.5"/>
      </svg>`,
 	);
+
+/** A flat-colour square as a data URL: the mock's stand-in for previews and avatars. */
+function mockPicture(color: string, letter = ''): string {
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="${color}"/><text x="16" y="21" font-size="14" text-anchor="middle" fill="#2b1748" font-family="sans-serif">${letter}</text></svg>`;
+	return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+function mockDiscord(mode: string | null) {
+	const empty = {
+		phase: 'unavailable',
+		user: null,
+		error: null,
+		sharing: false,
+		hosting: false,
+		shared: 0,
+		total: 0,
+		requests: [],
+		allowed: [],
+		blocked: [],
+		guests: [],
+		friends: [],
+		voice: 'unknown',
+		callMembers: [],
+		joinWaiting: false,
+	};
+	if (mode === 'off') return { ...empty, phase: 'logged_out' };
+	if (mode !== 'demo') return empty;
+	const person = (id: string, name: string, color: string) => ({
+		id,
+		name,
+		avatar: mockPicture(color, name[0]),
+	});
+	const marcos = person('3003', 'Marcos', '#8de8ff');
+	const lucia = person('2002', 'Lucía', '#ff9fd8');
+	const dani = person('4004', 'MrDaniix', '#ffd98a');
+	return {
+		...empty,
+		phase: 'ready',
+		user: person('1001', 'Alberto', '#b78bff'),
+		sharing: true,
+		hosting: true,
+		shared: 5,
+		total: 5,
+		voice: 'call',
+		callMembers: [marcos, lucia, dani],
+		requests: [{ ...lucia, inCall: true, asksToJoin: true }],
+		allowed: [
+			{ ...marcos, eachCall: false, approved: true },
+			{ ...dani, eachCall: true, approved: false },
+		],
+		blocked: [person('5005', 'Spammer', '#ff5a6e')],
+		guests: [
+			{
+				lobby: '9001',
+				host: marcos,
+				memes: [
+					{
+						id: 'aaaaaaaa',
+						name: 'Bruh',
+						kind: 'gif',
+						thumb: mockPicture('#b78bff', 'B'),
+					},
+					{ id: 'bbbbbbbb', name: 'Vine boom', kind: 'audio', thumb: null },
+					{
+						id: 'cccccccc',
+						name: 'Sad trombone',
+						kind: 'video',
+						thumb: mockPicture('#8de8ff', 'S'),
+					},
+					{
+						id: 'dddddddd',
+						name: 'Better call Saul',
+						kind: 'image',
+						thumb: null,
+					},
+				],
+			},
+			{
+				lobby: '9002',
+				host: dani,
+				memes: [
+					{
+						id: 'eeeeeeee',
+						name: 'Triple T',
+						kind: 'gif',
+						thumb: mockPicture('#ffd98a', 'T'),
+					},
+				],
+			},
+		],
+		friends: [
+			{
+				...marcos,
+				online: true,
+				sharing: true,
+				inCall: true,
+				requested: false,
+				joined: true,
+			},
+			{
+				...dani,
+				online: true,
+				sharing: true,
+				inCall: true,
+				requested: false,
+				joined: true,
+			},
+			{
+				...person('6006', 'Nerea', '#ffe3f6'),
+				online: true,
+				sharing: true,
+				inCall: false,
+				requested: true,
+				joined: false,
+			},
+			{
+				...lucia,
+				online: true,
+				sharing: false,
+				inCall: true,
+				requested: false,
+				joined: false,
+			},
+			{
+				...person('7007', 'Pablo', '#9a9da8'),
+				avatar: '',
+				online: false,
+				sharing: false,
+				inCall: false,
+				requested: false,
+				joined: false,
+			},
+		],
+	};
+}

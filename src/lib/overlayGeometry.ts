@@ -66,6 +66,18 @@ export function clamp(v: number, lo: number, hi: number) {
 	return Math.max(lo, Math.min(hi, v));
 }
 
+/** Where a pointer is inside `rect`, as fractions (0..1) of its width and height, kept inside it. */
+export function fractionInRect(
+	rect: DOMRect,
+	clientX: number,
+	clientY: number,
+) {
+	return {
+		x: clamp((clientX - rect.left) / rect.width, 0, 1),
+		y: clamp((clientY - rect.top) / rect.height, 0, 1),
+	};
+}
+
 /** Scale factors an anchored resize may reach: floor at MIN_SIDE, ceiling at the upscale cap and the screen. */
 export function sizeLimits(
 	media: { w: number; h: number },

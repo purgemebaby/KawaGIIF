@@ -1,12 +1,7 @@
-import {
-	useEffect,
-	useLayoutEffect,
-	useMemo,
-	useRef,
-	useState,
-	type PointerEvent,
-} from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { invoke } from '../../lib/ipc';
+import { useBoxSize } from '../../hooks/useBoxSize';
+import { fractionInRect } from '../../lib/overlayGeometry';
 import { notifyError } from '../../lib/notify';
 import { isVideoType, type MediaItem } from '../../lib/media';
 import { mediaFileUrl, thumbFileUrl } from '../../lib/mediaUrl';
@@ -27,6 +22,9 @@ interface MemePreviewProps {
 	playbackSpeed: number;
 	/** The part of a video it plays. */
 	trim?: Trim | null;
+	/** Green-screen keying: the meme's setting, or null to follow detection. */
+	chromaKey?: boolean | null;
+	sticker?: boolean;
 	/** Width / height of the meme's monitor, so the preview has its shape. */
 	aspect: number;
 	/** Set while "Recorded path" is chosen: dragging on the preview draws a new path. */
@@ -52,12 +50,14 @@ function MemePreview({
 	motionSpeed,
 	playbackSpeed,
 	trim = null,
+	chromaKey = null,
+	sticker = false,
 	aspect,
 	onPathDrawn,
 	partyItems = [],
 }: MemePreviewProps) {
 	const boxRef = useRef<HTMLDivElement>(null);
-	const [box, setBox] = useState<[number, number]>([0, 0]);
+	const box = useBoxSize(boxRef);
 	const [stroke, setStroke] = useState<PathPoint[] | null>(null);
 	const startRef = useRef(0);
 	const { url } = useMediaFiles(visual);
@@ -91,22 +91,11 @@ function MemePreview({
 		return () => window.clearInterval(timer);
 	}, [comboTop]);
 
-	useLayoutEffect(() => {
-		const el = boxRef.current;
-		if (!el) return;
-		const observer = new ResizeObserver(([entry]) =>
-			setBox([entry.contentRect.width, entry.contentRect.height]),
-		);
-		observer.observe(el);
-		return () => observer.disconnect();
-	}, []);
-
 	const pointOf = (e: PointerEvent): PathPoint => {
 		const rect = e.currentTarget.getBoundingClientRect();
 		return {
 			t: Math.min(maxMs, Math.round(performance.now() - startRef.current)),
-			x: Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)),
-			y: Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height)),
+			...fractionInRect(rect, e.clientX, e.clientY),
 		};
 	};
 
@@ -192,6 +181,8 @@ function MemePreview({
 					motionSpeed={motionSpeed}
 					party={partyMedia}
 					combo={comboTop ? combo : 0}
+					chromaKey={chromaKey}
+					sticker={sticker}
 					loop
 				/>
 			)}

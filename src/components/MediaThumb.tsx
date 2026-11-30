@@ -73,7 +73,10 @@ function MediaThumb({
 		);
 	}
 
-	const animated = item.media_type === 'gif' || item.media_type === 'webp';
+	const animated =
+		item.media_type === 'gif' ||
+		item.media_type === 'webp' ||
+		(item.frame_count ?? 1) > 1;
 	const moving = animated && (motion === 'always' || hovered);
 	const useThumb =
 		item.media_type !== 'svg' && !moving && brokenThumb !== thumb;

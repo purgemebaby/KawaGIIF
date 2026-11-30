@@ -12,6 +12,10 @@ export interface PlacedMedia {
 	playback_rate: number | null;
 	rotation: number;
 	auto_sized: boolean;
+	/** Green-screen keying: null follows what the overlay detects in the picture. */
+	chroma_key: boolean | null;
+	/** A white outline around the picture, like a sticker. */
+	sticker: boolean;
 }
 
 export interface Template {

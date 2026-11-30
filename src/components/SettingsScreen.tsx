@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { invoke } from '../lib/ipc';
+import { appVersion, invoke } from '../lib/ipc';
 import { notifyError } from '../lib/notify';
 import { loadConfig, type AppConfig } from '../lib/config';
 import { t } from '../i18n';
@@ -38,9 +38,13 @@ const ICONS = {
 function SettingsScreen() {
 	const [config, setConfig] = useState<AppConfig | null>(null);
 	const showMascot = useMascotShown();
+	const [version, setVersion] = useState<string | null>(null);
 
 	useEffect(() => {
 		loadConfig().then(setConfig);
+		appVersion()
+			.then(setVersion)
+			.catch(() => setVersion(null));
 	}, []);
 
 	// Follows the keyboard shortcuts (useZoomShortcuts) and the Zoom row's applied zoom.
@@ -192,6 +196,10 @@ function SettingsScreen() {
 							/>
 						</label>
 					</SettingsSection>
+
+					{version && (
+						<p className="settings-version">{t.settings.version(version)}</p>
+					)}
 				</aside>
 			</div>
 		</div>

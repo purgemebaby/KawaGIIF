@@ -12,6 +12,9 @@ import {
 } from '../../lib/media';
 import {
 	ANIMATION_KINDS,
+	BOUNCE_HEIGHT_RANGE,
+	BOUNCE_HOP_RANGE,
+	BOUNCE_MAX_SQUASH,
 	COMBO_MAX_MARGIN,
 	COMBO_STEP_RANGE,
 	COMBO_WINDOW_MIN,
@@ -23,18 +26,21 @@ import {
 	type Animation,
 	type Corner,
 	type Meme,
+	type PartyMix,
 	type Preset,
 	type Side,
 	type Trim,
 } from '../../lib/memeboard';
 import { useLibrary } from '../../context/LibraryProvider';
+import { useMediaEffects } from '../../hooks/useMediaEffects';
 import { useEscape } from '../../hooks/useDismiss';
+import { useMediaFiles } from '../../hooks/useMediaFiles';
 import { useMediaFilters } from '../../hooks/useMediaFilters';
 import { useImportFlow } from '../ImportDialogs';
 import MediaFilterBar from '../MediaFilterBar';
 import MediaThumb from '../MediaThumb';
-import TagManager from '../tags/TagManager';
 import SettingsToggle from '../settings/SettingsToggle';
+import MediaEffectsToggles from '../MediaEffectsToggles';
 import ChoiceChips from '../ui/ChoiceChips';
 import InfoTip from '../ui/InfoTip';
 import { MODAL_ROOT_ID } from '../ui/Modal';
@@ -72,6 +78,7 @@ const CORNERS: readonly Corner[] = [
 	'bottom_right',
 ];
 const SIDES: readonly Side[] = ['left', 'right', 'top', 'bottom', 'random'];
+const PARTY_MIXES: readonly PartyMix[] = ['random', 'same'];
 const ANCHORS: readonly Anchor['kind'][] = [
 	'cursor',
 	'center',
@@ -108,7 +115,8 @@ function Block({
 	dropHint,
 	children,
 }: {
-	title: string;
+	/** Left out, the header only holds `extra` (on the right). */
+	title?: string;
 	extra?: ReactNode;
 	className?: string;
 	/** Set on a drop zone: the text shown while files are dragged over it. */
@@ -120,10 +128,12 @@ function Block({
 			className={className ? `meme-block ${className}` : 'meme-block'}
 			data-drop-hint={dropHint}
 		>
-			<header className="meme-block-title">
-				<h4>{title}</h4>
-				{extra}
-			</header>
+			{(title || extra) && (
+				<header className="meme-block-title">
+					{title ? <h4>{title}</h4> : <span />}
+					{extra}
+				</header>
+			)}
 			{children}
 		</section>
 	);
@@ -146,15 +156,8 @@ function MediaPicker({
 	disabled?: boolean;
 	kind: MediaKind;
 }) {
-	const {
-		filters,
-		setFilters,
-		filtered,
-		managingTags,
-		openTags,
-		closeTags,
-		toggleTag,
-	} = useMediaFilters(items);
+	const { filters, setFilters, filtered, openTags, tagManager } =
+		useMediaFilters(items);
 	// the current choice stays on the grid even when the search leaves it out
 	const shown = useMemo(() => {
 		const chosen = items.find((item) => item.id === selected);
@@ -217,13 +220,7 @@ function MediaPicker({
 			{items.length > 0 && filtered.length === 0 && (
 				<small className="meme-field-note">{t.editor.sidebarNoMatches}</small>
 			)}
-			{managingTags && (
-				<TagManager
-					activeFilters={filters.tags}
-					onToggleFilter={toggleTag}
-					onClose={closeTags}
-				/>
-			)}
+			{tagManager}
 		</div>
 	);
 }
@@ -287,12 +284,21 @@ function MemeEditor({
 	}, [items]);
 
 	const visual = visuals.find((i) => i.id === draft.visual) ?? null;
-	// a Party shows every saved meme's visual, this one's (maybe not saved yet) included
+	const { url: visualUrl } = useMediaFiles(visual);
+	const effects = useMediaEffects(
+		visualUrl,
+		visual?.media_type ?? null,
+		draft.chroma_key,
+	);
+	// a Party shows every saved meme's visual, this one's (maybe not saved yet) included, or copies of this one's
+	const sameParty =
+		draft.animation.kind === 'party' && draft.animation.mix === 'same';
 	const partyItems = useMemo(() => {
+		if (sameParty) return visual ? [visual] : [];
 		const ids = new Set(partyVisuals);
 		if (draft.visual) ids.add(draft.visual);
 		return visuals.filter((i) => ids.has(i.id));
-	}, [partyVisuals, draft.visual, visuals]);
+	}, [partyVisuals, draft.visual, visuals, sameParty, visual]);
 	const sound = sounds.find((i) => i.id === draft.audio) ?? null;
 	const videoVisual = visual !== null && isVideoType(visual.media_type);
 
@@ -342,12 +348,11 @@ function MemeEditor({
 	const set = <K extends keyof Meme>(key: K, value: Meme[K]) =>
 		setDraft((d) => ({ ...d, [key]: value }));
 	// a cut belongs to its video: another visual plays whole
+	// a cut and a green-screen choice belong to their picture: another one plays whole and is detected afresh
 	const setVisual = (id: string | null) =>
-		setDraft((d) => ({
-			...d,
-			visual: id,
-			trim: d.visual === id ? d.trim : null,
-		}));
+		setDraft((d) =>
+			d.visual === id ? d : { ...d, visual: id, trim: null, chroma_key: null },
+		);
 	const [pickingSpot, setPickingSpot] = useState(false);
 	// the last exact spot, so switching to another anchor and back keeps it
 	const [lastSpot, setLastSpot] = useState(
@@ -398,6 +403,8 @@ function MemeEditor({
 				motionSpeed={draft.motion_speed}
 				playbackSpeed={draft.playback_speed}
 				trim={trim}
+				chromaKey={draft.chroma_key}
+				sticker={draft.sticker}
 				aspect={screen.width / screen.height}
 				partyItems={partyItems}
 				onPathDrawn={
@@ -534,18 +541,64 @@ function MemeEditor({
 				return positionOptions(anim, 'x');
 			case 'party':
 				return (
-					<Slider
-						label={options.partyCount}
-						min={PARTY_COUNT_RANGE[0]}
-						max={PARTY_COUNT_RANGE[1]}
-						step={1}
-						value={anim.count}
-						format={String}
-						onChange={(count) => setAnimation({ ...anim, count })}
-						info={
-							<InfoTip text={options.partyInfo} label={t.memeboard.infoLabel} />
-						}
-					/>
+					<>
+						<div className="meme-field">
+							<span>{options.partyMix}</span>
+							<ChoiceChips
+								options={PARTY_MIXES}
+								value={anim.mix}
+								label={(mix) => options.partyMixes[mix]}
+								onChange={(mix) => setAnimation({ ...anim, mix })}
+							/>
+						</div>
+						<Slider
+							label={options.partyCount}
+							min={PARTY_COUNT_RANGE[0]}
+							max={PARTY_COUNT_RANGE[1]}
+							step={1}
+							value={anim.count}
+							format={String}
+							onChange={(count) => setAnimation({ ...anim, count })}
+							info={
+								<InfoTip
+									text={options.partyInfo}
+									label={t.memeboard.infoLabel}
+								/>
+							}
+						/>
+					</>
+				);
+			case 'bounce':
+				return (
+					<>
+						<Slider
+							label={options.bounceHeight}
+							min={BOUNCE_HEIGHT_RANGE[0]}
+							max={BOUNCE_HEIGHT_RANGE[1]}
+							step={0.01}
+							value={anim.height}
+							format={percent}
+							onChange={(height) => setAnimation({ ...anim, height })}
+						/>
+						<Slider
+							label={options.bounceHop}
+							min={BOUNCE_HOP_RANGE[0]}
+							max={BOUNCE_HOP_RANGE[1]}
+							step={10}
+							value={anim.hop_ms}
+							format={(ms) => `${ms} ms`}
+							onChange={(hop_ms) => setAnimation({ ...anim, hop_ms })}
+						/>
+						<Slider
+							label={options.bounceSquash}
+							min={0}
+							max={BOUNCE_MAX_SQUASH}
+							step={0.01}
+							value={anim.squash}
+							format={percent}
+							onChange={(squash) => setAnimation({ ...anim, squash })}
+						/>
+					</>
 				);
 			case 'combo':
 				return (
@@ -605,7 +658,6 @@ function MemeEditor({
 				<div className="meme-editor-body">
 					<div className="meme-editor-column">
 						<Block
-							title={editor.media}
 							className={`kg-drop-zone${dropping ? ' is-dropping' : ''}`}
 							dropHint={t.storage.dropHint}
 							extra={
@@ -636,6 +688,14 @@ function MemeEditor({
 									onSelect={setVisual}
 								/>
 							</div>
+							{visual && (
+								<MediaEffectsToggles
+									effects={effects}
+									sticker={draft.sticker}
+									onChromaChange={(setting) => set('chroma_key', setting)}
+									onStickerChange={(on) => set('sticker', on)}
+								/>
+							)}
 							<div className="meme-field">
 								<span>{editor.sound}</span>
 								<MediaPicker
@@ -643,7 +703,7 @@ function MemeEditor({
 									items={sounds}
 									selected={draft.audio}
 									onSelect={(id) => set('audio', id)}
-									disabled={videoVisual}
+									disabled={visual?.media_type === 'mp4'}
 								/>
 							</div>
 						</Block>

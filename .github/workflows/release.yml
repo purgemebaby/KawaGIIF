@@ -11,6 +11,10 @@ permissions:
 jobs:
   release:
     runs-on: windows-latest
+    env:
+      # the Discord Social SDK DLL lives in a private repo (its terms don't allow publishing it); without the token the
+      # release is built without it and the Discord section just says it isn't available
+      HAS_DISCORD_SDK: ${{ secrets.VENDOR_TOKEN != '' }}
     steps:
       # The tag must equal the version in src-tauri/tauri.conf.json (e.g. v0.1.0 for version 0.1.0).
       - uses: actions/checkout@v7
@@ -23,6 +27,12 @@ jobs:
         with:
           workspaces: './src-tauri -> target'
       - run: npm ci
+      - uses: actions/checkout@v7
+        if: env.HAS_DISCORD_SDK == 'true'
+        with:
+          repository: purgemebaby/KawaGIIF-vendor
+          token: ${{ secrets.VENDOR_TOKEN }}
+          path: src-tauri/vendor
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -35,3 +45,4 @@ jobs:
           releaseDraft: true
           prerelease: false
           uploadUpdaterJson: true
+          args: ${{ env.HAS_DISCORD_SDK == 'true' && '--config src-tauri/tauri.discord.conf.json' || '' }}

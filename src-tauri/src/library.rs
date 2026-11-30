@@ -53,7 +53,7 @@ fn normalize_tags(raw: Vec<String>, known: &HashMap<String, String>) -> Vec<Stri
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
 #[serde(rename_all = "lowercase")]
 pub enum MediaType {
-    Gif, Mp4,
+    Gif, Mp4, Webm,
     Jpeg, Png,
     Webp, Svg,
     Mp3, Wav, Ogg,
@@ -61,15 +61,15 @@ pub enum MediaType {
 impl MediaType {
     fn from_extension(ext: &str) -> Option<Self> {
         match ext.to_ascii_lowercase().as_str() {
-            "gif" => Some(Self::Gif), "mp4" => Some(Self::Mp4),
-            "jpg" | "jpeg" => Some(Self::Jpeg), "png" => Some(Self::Png),
+            "gif" => Some(Self::Gif), "mp4" => Some(Self::Mp4), "webm" => Some(Self::Webm),
+            "jpg" | "jpeg" => Some(Self::Jpeg), "png" | "apng" => Some(Self::Png),
             "webp" => Some(Self::Webp), "svg" => Some(Self::Svg),
             "mp3" => Some(Self::Mp3), "wav" => Some(Self::Wav), "ogg" => Some(Self::Ogg), _ => None
         }
     }
     fn extension(self) -> &'static str {
         match self {
-            Self::Gif => "gif", Self::Mp4 => "mp4",
+            Self::Gif => "gif", Self::Mp4 => "mp4", Self::Webm => "webm",
             Self::Jpeg => "jpg", Self::Png => "png",
             Self::Webp => "webp", Self::Svg => "svg",
             Self::Mp3 => "mp3", Self::Wav => "wav", Self::Ogg => "ogg",
@@ -83,6 +83,8 @@ impl MediaType {
     }
     /// Sound only: never placed on the desktop, only played by the memeboard.
     pub fn is_audio(self) -> bool { self.audio_kind().is_some() }
+    /// Played by a `<video>`: an MP4, or a WebM (which may be transparent).
+    pub fn is_video(self) -> bool { matches!(self, Self::Mp4 | Self::Webm) }
 }
 
 
@@ -159,7 +161,7 @@ fn sniff_type(path: &Path) -> Option<MediaType> {
     sniff_bytes(&buf[..n])
 }
 
-/** Detects the media type from raw bytes: signatures for PNG/JPEG/GIF/WEBP/MP4/WAV/OGG, an ID3 tag or MPEG frame
+/** Detects the media type from raw bytes: signatures for PNG/JPEG/GIF/WEBP/MP4/WebM/WAV/OGG, an ID3 tag or MPEG frame
  sync for MP3, `<svg` for SVG. Only a first guess: `check_import` then reads the codec itself.*/
 fn sniff_bytes(bytes: &[u8]) -> Option<MediaType> {
     if bytes.starts_with(&[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) { return Some(MediaType::Png); }
@@ -167,6 +169,9 @@ fn sniff_bytes(bytes: &[u8]) -> Option<MediaType> {
     if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") { return Some(MediaType::Gif); }
     if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") { return Some(MediaType::Webp); }
     if bytes.get(4..8) == Some(b"ftyp") { return Some(MediaType::Mp4); }
+    if bytes.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]) && bytes.windows(4).take(64).any(|w| w == b"webm") {
+        return Some(MediaType::Webm);
+    }
     if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WAVE") { return Some(MediaType::Wav); }
     if bytes.starts_with(b"OggS") { return Some(MediaType::Ogg); }
     if bytes.starts_with(b"ID3") || matches!(bytes, [0xFF, b, ..] if b & 0xE0 == 0xE0) { return Some(MediaType::Mp3); }
@@ -220,7 +225,7 @@ fn display_name(source: &Path) -> String {
 // Import Limits
 const MAX_SIDE_PX: u32 = 16_384; // WebView2 refuses to draw a bigger image anyway
 const MAX_PIXELS: u64 = 100_000_000;
-const GIF_DECODED_BUDGET: u64 = 1536 * 1024 * 1024; // the overlay decodes every GIF frame to RGBA
+const ANIMATION_DECODED_BUDGET: u64 = 1536 * 1024 * 1024; // the overlay decodes every GIF/APNG frame to RGBA
 const MIB: u64 = 1024 * 1024;
 
 /** Why an import was turned away. */
@@ -229,7 +234,7 @@ enum Refusal { Mismatch, TooLarge }
 
 fn max_bytes(media_type: MediaType) -> u64 {
     match media_type {
-        MediaType::Mp4 => 1024 * MIB, MediaType::Gif => 300 * MIB, MediaType::Svg => 10 * MIB,
+        MediaType::Mp4 | MediaType::Webm => 1024 * MIB, MediaType::Gif => 300 * MIB, MediaType::Svg => 10 * MIB,
         MediaType::Jpeg | MediaType::Png | MediaType::Webp => 100 * MIB,
         MediaType::Mp3 | MediaType::Wav | MediaType::Ogg => 64 * MIB,
     }
@@ -247,7 +252,7 @@ fn check_import(path: &Path, media_type: MediaType) -> Result<MediaInfo, Refusal
         MediaType::Gif => {
             let shape = gif_shape(path).ok_or(Refusal::Mismatch)?;
             fits_canvas(shape.width, shape.height)?;
-            if !gif_fits_budget(shape.width, shape.height, shape.frames) { return Err(Refusal::TooLarge); }
+            if !frames_fit_budget(shape.width, shape.height, shape.frames) { return Err(Refusal::TooLarge); }
             if !gif_first_frame_decodes(path) { return Err(Refusal::Mismatch); }
             info.width = Some(shape.width);
             info.height = Some(shape.height);
@@ -259,6 +264,11 @@ fn check_import(path: &Path, media_type: MediaType) -> Result<MediaInfo, Refusal
             fits_canvas(width, height)?;
             info.width = Some(width);
             info.height = Some(height);
+            if let Some(apng) = (media_type == MediaType::Png).then(|| media_probe::probe_apng(path)).flatten() {
+                if !frames_fit_budget(width, height, u64::from(apng.frames)) { return Err(Refusal::TooLarge); }
+                info.frame_count = Some(apng.frames);
+                info.duration_ms = Some(apng.duration_ms);
+            }
         }
         MediaType::Mp4 => {
             let mp4 = media_probe::probe_mp4(path).ok_or(Refusal::Mismatch)?;
@@ -266,6 +276,14 @@ fn check_import(path: &Path, media_type: MediaType) -> Result<MediaInfo, Refusal
             info.width = Some(mp4.width);
             info.height = Some(mp4.height);
             info.has_audio = Some(mp4.has_audio);
+        }
+        // its sound (Opus, mostly) isn't read: the audio thread can't decode it, so a WebM meme takes a sound of its own
+        MediaType::Webm => {
+            let webm = media_probe::probe_webm(path).ok_or(Refusal::Mismatch)?;
+            fits_canvas(webm.width, webm.height)?;
+            info.duration_ms = webm.duration_ms;
+            info.width = Some(webm.width);
+            info.height = Some(webm.height);
         }
         MediaType::Mp3 | MediaType::Wav | MediaType::Ogg => {
             let kind = media_type.audio_kind().ok_or(Refusal::Mismatch)?;
@@ -291,8 +309,9 @@ fn fits_canvas(width: u32, height: u32) -> Result<(), Refusal> {
     if too_big { Err(Refusal::TooLarge) } else { Ok(()) }
 }
 
-fn gif_fits_budget(width: u32, height: u32, frames: u64) -> bool {
-    (u64::from(width) * u64::from(height) * 4).saturating_mul(frames) <= GIF_DECODED_BUDGET
+/** Whether every frame of an animation, decoded to RGBA, stays within what the overlay can hold. */
+fn frames_fit_budget(width: u32, height: u32, frames: u64) -> bool {
+    (u64::from(width) * u64::from(height) * 4).saturating_mul(frames) <= ANIMATION_DECODED_BUDGET
 }
 
 /** Size, frame count and loop length of a GIF. */
@@ -346,7 +365,7 @@ fn claim_unique_name(name: &str, taken: &mut HashSet<String>) -> String {
 
 /** Strips a trailing known extension from a legacy display name (case-insensitive). `None` otherwise. */
 fn strip_known_extension(name: &str) -> Option<&str> {
-    const EXTS: [&str; 10] = ["gif", "mp4", "jpg", "jpeg", "png", "webp", "svg", "mp3", "wav", "ogg"];
+    const EXTS: [&str; 12] = ["gif", "mp4", "webm", "jpg", "jpeg", "png", "apng", "webp", "svg", "mp3", "wav", "ogg"];
     let lower = name.to_lowercase();
     EXTS.iter().find_map(|ext| {
         lower.strip_suffix(&format!(".{ext}")).map(|stem| &name[..stem.len()])
@@ -769,6 +788,8 @@ mod tests {
         assert_eq!(sniff_bytes(b"GIF87a...."), Some(MediaType::Gif));
         assert_eq!(sniff_bytes(b"RIFF\x00\x00\x00\x00WEBPVP8 "), Some(MediaType::Webp));
         assert_eq!(sniff_bytes(b"\x00\x00\x00\x18ftypisom"), Some(MediaType::Mp4));
+        assert_eq!(sniff_bytes(b"\x1A\x45\xDF\xA3\x9F\x42\x82\x84webm"), Some(MediaType::Webm));
+        assert_eq!(sniff_bytes(b"\x1A\x45\xDF\xA3\x9F\x42\x82\x88matroska"), None);
         assert_eq!(sniff_bytes(b"<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>"), Some(MediaType::Svg));
         assert_eq!(sniff_bytes(b"\xEF\xBB\xBF  <svg></svg>"), Some(MediaType::Svg));
         assert_eq!(sniff_bytes(b"RIFF\x00\x00\x00\x00WAVEfmt "), Some(MediaType::Wav));
@@ -793,9 +814,9 @@ mod tests {
 
     #[test]
     fn gif_budget_counts_every_rgba_frame() {
-        assert!(gif_fits_budget(500, 500, 1000)); // ~0.93 GiB
-        assert!(!gif_fits_budget(1000, 1000, 500)); // ~1.86 GiB
-        assert!(!gif_fits_budget(16_384, 16_384, u64::MAX)); // saturates instead of wrapping
+        assert!(frames_fit_budget(500, 500, 1000)); // ~0.93 GiB
+        assert!(!frames_fit_budget(1000, 1000, 500)); // ~1.86 GiB
+        assert!(!frames_fit_budget(16_384, 16_384, u64::MAX)); // saturates instead of wrapping
     }
 
     #[test]

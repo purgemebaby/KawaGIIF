@@ -1116,3 +1116,10 @@
 .video-trimmer.is-big .trim-track {
 	height: 72px;
 }
+
+/* the side column: the memeboard settings card */
+.memeboard-aside {
+	display: grid;
+	gap: var(--kg-space-5);
+	min-width: 0;
+}

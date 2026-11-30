@@ -2,6 +2,7 @@
 mod audio;
 mod commands;
 mod config;
+mod discord;
 mod error;
 mod library;
 mod media_compress;
@@ -102,6 +103,15 @@ pub fn run() {
             memeboard::save_preset,
             memeboard::delete_preset,
             meme_path::simplify_meme_path,
+            discord::discord_status,
+            discord::discord_login,
+            discord::discord_logout,
+            discord::discord_set_sharing,
+            discord::discord_set_permission,
+            discord::discord_answer_request,
+            discord::discord_request_join,
+            discord::discord_fire_remote,
+            discord::discord_leave,
             window_manager::list_monitors,
             commands::set_overlay_rect,
             commands::get_config,
@@ -150,6 +160,8 @@ pub fn run() {
             template::get_slot_info,
             template::get_editor_status,
             template::set_item_opacity,
+            template::set_item_chroma_key,
+            template::set_item_sticker,
             template::set_item_playback_rate,
             template::set_item_rotation,
             template::rotate_overlay,
@@ -197,6 +209,8 @@ pub fn run() {
             memeboard::start_hotkeys(handle);
             memeboard::sync_hotkeys(handle);
             memeboard::fire_from_args(handle, &std::env::args().collect::<Vec<_>>());
+            // after the memeboard: friends' fires go through it. Without the SDK DLL this only reports "unavailable"
+            app.manage(discord::start(handle));
             tray::setup(handle)?;
             window_manager::spawn_topmost_keeper(handle);
             window_manager::watch_foreground_changes(handle);

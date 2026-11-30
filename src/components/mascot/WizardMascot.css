@@ -1,0 +1,291 @@
+/* The Party wizard. Every layer is placed in fractions of the picture, so the magic follows him at any size. */
+.wizard-mascot {
+	--wizard-glow: color-mix(in srgb, var(--kg-px-purple) 70%, var(--kg-px-pink));
+
+	position: relative;
+	width: var(--wizard-w, 220px);
+	aspect-ratio: 744 / 760;
+	pointer-events: none;
+	animation: kg-mascot-float 4.5s ease-in-out infinite;
+}
+
+.wizard-body {
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	width: 100%;
+	height: 100%;
+	/* a thin rim of light where the aura meets the outline */
+	filter: drop-shadow(
+		0 0 6px color-mix(in srgb, var(--wizard-glow) 55%, transparent)
+	);
+}
+
+/* Breathes behind him: a soft purple cloud that swells and settles. */
+.wizard-aura {
+	position: absolute;
+	inset: 18% 6% 2%;
+	z-index: 0;
+	border-radius: 50%;
+	background: radial-gradient(
+		closest-side,
+		color-mix(in srgb, var(--wizard-glow) 60%, transparent),
+		color-mix(in srgb, var(--kg-px-deep) 25%, transparent) 60%,
+		transparent
+	);
+	filter: blur(10px);
+	animation: kg-wizard-aura 3.6s ease-in-out infinite;
+}
+
+/* Crescents of light circling his feet: the same ellipse twice, its back half behind him and its front half over him. */
+.wizard-swoosh {
+	position: absolute;
+	left: 4%;
+	bottom: -2%;
+	width: 92%;
+	overflow: visible;
+	fill: none;
+	stroke: var(--wizard-glow);
+	stroke-width: 2.4;
+	stroke-linecap: round;
+	stroke-dasharray: 46 92;
+	filter: drop-shadow(0 0 3px var(--wizard-glow));
+	animation: kg-wizard-swoosh 2.8s linear infinite;
+}
+
+.wizard-swoosh-back {
+	z-index: 1;
+	opacity: 0.55;
+	clip-path: inset(0 0 50% 0);
+}
+
+.wizard-swoosh-front {
+	z-index: 3;
+	clip-path: inset(50% 0 0 0);
+}
+
+/* The staff's tip glows in time with the aura. */
+.wizard-staff-glow {
+	position: absolute;
+	z-index: 3;
+	width: 16%;
+	aspect-ratio: 1;
+	translate: -50% -50%;
+	border-radius: 50%;
+	background: radial-gradient(
+		closest-side,
+		color-mix(in srgb, var(--kg-px-white) 85%, transparent),
+		color-mix(in srgb, var(--wizard-glow) 55%, transparent) 45%,
+		transparent
+	);
+	mix-blend-mode: screen;
+	animation: kg-wizard-pulse 1.8s ease-in-out infinite;
+}
+
+/* Whatever floats over the open hand sits centred a little above the palm. */
+.wizard-hand {
+	position: absolute;
+	z-index: 3;
+	width: 0;
+	height: 0;
+}
+
+.wizard-orb {
+	position: absolute;
+	left: 0;
+	bottom: 0;
+	width: calc(var(--wizard-w, 220px) * 0.22);
+	aspect-ratio: 1;
+	translate: -50% -15%;
+}
+
+.wizard-orb-core {
+	position: absolute;
+	inset: 22%;
+	border-radius: 50%;
+	background: radial-gradient(
+		circle at 40% 38%,
+		var(--kg-px-white),
+		var(--kg-px-pink) 35%,
+		var(--kg-px-deep) 80%
+	);
+	box-shadow:
+		0 0 10px 3px color-mix(in srgb, var(--wizard-glow) 70%, transparent),
+		0 0 22px 8px color-mix(in srgb, var(--wizard-glow) 35%, transparent);
+	animation: kg-wizard-pulse 1.8s ease-in-out infinite;
+}
+
+.wizard-orb-runes {
+	position: absolute;
+	inset: 0;
+	overflow: visible;
+	fill: var(--kg-px-light);
+	stroke: var(--wizard-glow);
+	stroke-width: 0.8;
+	animation: kg-wizard-spin 9s linear infinite;
+}
+
+.wizard-orb-runes circle {
+	fill: none;
+	stroke-dasharray: 3 2.4;
+	opacity: 0.8;
+}
+
+/* The not-connected sign: levitating over the palm on a column of light. */
+/* out beside the open hand, so it never hides his face */
+.wizard-board {
+	position: absolute;
+	left: 0;
+	bottom: 0;
+	width: calc(var(--wizard-w, 220px) * 0.34);
+	translate: -8% -4%;
+	display: grid;
+	justify-items: center;
+}
+
+.wizard-board-card {
+	display: grid;
+	place-items: center;
+	width: 100%;
+	aspect-ratio: 4 / 3;
+	border: 3px solid var(--kg-px-ink);
+	border-radius: 14px 18px 12px 16px;
+	background: var(--kg-px-white);
+	box-shadow:
+		3px 4px 0 var(--kg-px-ink),
+		0 0 18px 4px color-mix(in srgb, var(--wizard-glow) 55%, transparent);
+	rotate: -6deg;
+	animation: kg-wizard-board 3.2s ease-in-out infinite;
+}
+
+.wizard-board-logo {
+	width: 62%;
+	fill: #5865f2;
+}
+
+.wizard-board-beam {
+	width: 46%;
+	height: calc(var(--wizard-w, 220px) * 0.08);
+	margin-top: 2px;
+	border-radius: 50%;
+	background: radial-gradient(
+		closest-side,
+		color-mix(in srgb, var(--wizard-glow) 75%, transparent),
+		transparent
+	);
+	animation: kg-wizard-pulse 3.2s ease-in-out infinite;
+}
+
+.wizard-spark {
+	position: absolute;
+	z-index: 4;
+	aspect-ratio: 1;
+	translate: -50% -50%;
+	scale: 0;
+	animation: kg-wizard-twinkle 2.4s ease-in-out infinite;
+}
+
+.wizard-spark-glyph {
+	display: block;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+	fill: var(--spark-color);
+	stroke: var(--kg-px-ink);
+	stroke-width: 1.6;
+	stroke-linejoin: round;
+	paint-order: stroke;
+	filter: drop-shadow(0 0 4px var(--spark-color));
+}
+
+@keyframes kg-wizard-aura {
+	0%,
+	100% {
+		opacity: 0.55;
+		scale: 0.94;
+	}
+	50% {
+		opacity: 0.95;
+		scale: 1.05;
+	}
+}
+
+@keyframes kg-wizard-pulse {
+	0%,
+	100% {
+		opacity: 0.75;
+		scale: 0.9;
+	}
+	50% {
+		opacity: 1;
+		scale: 1.08;
+	}
+}
+
+@keyframes kg-wizard-spin {
+	to {
+		rotate: 360deg;
+	}
+}
+
+@keyframes kg-wizard-swoosh {
+	to {
+		stroke-dashoffset: -138;
+	}
+}
+
+@keyframes kg-wizard-board {
+	0%,
+	100% {
+		translate: 0 0;
+		rotate: -6deg;
+	}
+	50% {
+		translate: 0 -6px;
+		rotate: -3deg;
+	}
+}
+
+@keyframes kg-wizard-twinkle {
+	0%,
+	100% {
+		scale: 0;
+		rotate: 0deg;
+		opacity: 0;
+	}
+	30% {
+		scale: 1;
+		opacity: 1;
+	}
+	60% {
+		scale: 0.85;
+		rotate: 45deg;
+		opacity: 1;
+	}
+	80% {
+		scale: 0;
+		rotate: 90deg;
+		opacity: 0;
+	}
+}
+
+/* Navigation animations off, or reduced motion: the magic stays, frozen mid-spell. */
+:root[data-nav-animations='off'] .wizard-mascot,
+:root[data-nav-animations='off'] .wizard-mascot * {
+	animation: none;
+}
+
+:root[data-nav-animations='off'] .wizard-spark {
+	scale: 0.8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.wizard-mascot,
+	.wizard-mascot * {
+		animation: none;
+	}
+
+	.wizard-spark {
+		scale: 0.8;
+	}
+}

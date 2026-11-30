@@ -1,4 +1,6 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { useRef, useState, type PointerEvent } from 'react';
+import { useBoxSize } from '../../hooks/useBoxSize';
+import { fractionInRect } from '../../lib/overlayGeometry';
 import { createPortal } from 'react-dom';
 import { t } from '../../i18n';
 import { isVideoType, type MediaItem } from '../../lib/media';
@@ -18,8 +20,6 @@ interface SpotPickerProps {
 	onClose: () => void;
 }
 
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-
 /**
  * The preview blown up to most of the window, in the monitor's shape: a click or a drag puts the meme's centre there,
  * drawn at its real size. Done keeps it, Cancel or Escape puts the old spot back.
@@ -34,29 +34,21 @@ function SpotPicker({
 }: SpotPickerProps) {
 	const text = t.memeboard.spot;
 	const [point, setPoint] = useState(spot);
-	const [box, setBox] = useState<[number, number]>([0, 0]);
 	const boxRef = useRef<HTMLDivElement>(null);
+	const box = useBoxSize(boxRef);
 	const dragging = useRef(false);
 	const { url, thumb } = useMediaFiles(visual);
 	// first, so the editor under it doesn't close too
 	useEscape(true, onClose, true);
 
-	useLayoutEffect(() => {
-		const el = boxRef.current;
-		if (!el) return;
-		const observer = new ResizeObserver(([entry]) =>
-			setBox([entry.contentRect.width, entry.contentRect.height]),
-		);
-		observer.observe(el);
-		return () => observer.disconnect();
-	}, []);
-
 	const pointAt = (e: PointerEvent) => {
-		const rect = e.currentTarget.getBoundingClientRect();
-		setPoint({
-			x: clamp01((e.clientX - rect.left) / rect.width),
-			y: clamp01((e.clientY - rect.top) / rect.height),
-		});
+		setPoint(
+			fractionInRect(
+				e.currentTarget.getBoundingClientRect(),
+				e.clientX,
+				e.clientY,
+			),
+		);
 	};
 
 	const [w, h] = visualSize(

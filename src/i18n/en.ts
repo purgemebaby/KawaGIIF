@@ -8,6 +8,7 @@ export const en = {
 		storage: 'Library',
 		editor: 'Editor',
 		memeboard: 'Memeboard',
+		party: 'Party',
 		settings: 'Settings',
 		backHome: 'Back to Home',
 		title: 'Main navigation',
@@ -75,6 +76,7 @@ export const en = {
 			all: 'All',
 			gif: 'GIF',
 			mp4: 'MP4',
+			webm: 'WEBM',
 			jpeg: 'JPEG',
 			png: 'PNG',
 			webp: 'WEBP',
@@ -199,6 +201,14 @@ export const en = {
 		},
 	},
 
+	mediaEffects: {
+		chroma: 'Remove green screen',
+		detected: 'A green background was detected.',
+		notDetected: 'No green background was detected.',
+		sticker: 'Sticker outline',
+		stickerHint: 'A white border around the picture, like a sticker.',
+	},
+
 	properties: {
 		empty: 'Select an animation on the desktop to edit its properties.',
 		opacity: 'Opacity',
@@ -244,7 +254,6 @@ export const en = {
 		editor: {
 			titleNew: 'New meme',
 			titleEdit: 'Edit meme',
-			media: 'What it shows and plays',
 			name: 'Name',
 			visual: 'Multimedia',
 			sound: 'Sound',
@@ -309,8 +318,13 @@ export const en = {
 			intensity: 'Intensity',
 			dvdColors: 'Change colour on each bounce',
 			partyCount: 'Pop-ups',
+			partyMix: 'Made of',
+			partyMixes: { random: 'Random memes', same: 'Copies of this meme' },
+			bounceHeight: 'Hop height',
+			bounceHop: 'Hop time',
+			bounceSquash: 'Squash on landing',
 			partyInfo:
-				'Tiny pop-ups of all your saved memes, all over the screen. Its sound plays as usual.',
+				'Tiny pop-ups all over the screen: your saved memes at random, or copies of this one. Its sound plays as usual.',
 			corner: 'Corner',
 			margin: 'Margin from the edges',
 			comboStep: 'Flames grow every',
@@ -405,6 +419,95 @@ export const en = {
 		},
 	},
 
+	party: {
+		title: 'Party',
+		unavailable: 'Party needs the Discord build of KawaGIIF.',
+		hero: {
+			title: 'Let your call fire memes on your screen',
+			pitch:
+				'Connect Discord and friends in your voice call pick memes from your Memeboard. You decide who can.',
+			steps: [
+				'Turn on sharing and stay in a voice call',
+				'Friends join from your Discord profile or their Party',
+				'They pick a meme, it pops on your screen and the call hears it',
+			],
+			connect: 'Connect with Discord',
+			connecting: 'Waiting for Discord…',
+			retry: 'Try again',
+			joinWaiting: 'A friend invited you: connect to join.',
+		},
+		connectedAs: (name: string) => `Connected as ${name}`,
+		signOut: 'Sign out',
+		yours: 'Your party',
+		sharing: {
+			label: 'Let friends fire my memes',
+			hint: 'Friends in your voice call join and pick a meme.',
+		},
+		sharingInfo:
+			'The sound reaches the call through the Memeboard sound output (pick VB-Cable). The image is only seen if you share your screen.',
+		sharedCount: (shown: number, total: number) =>
+			`${shown} of ${total} memes fit in the list friends see.`,
+		limitNote: 'For now Discord limits how many memes can be fired.',
+		voice: {
+			call: 'In your call',
+			none: "You're not in a voice call, so nobody can fire right now.",
+		},
+		requests: 'Asking to fire your memes',
+		inCall: 'in your call',
+		notInCall: 'not in your call',
+		asksToJoin: 'wants to join',
+		answers: {
+			call: 'This call',
+			always: 'Always',
+			deny: 'Deny',
+			block: 'Block',
+		},
+		answerHints: {
+			call: "Allowed in this call; they'll ask again in the next one.",
+			always: 'Allowed in any call with you.',
+			deny: 'Not now. They can ask again.',
+			block: "They can't ask again.",
+		},
+		allowed: 'Allowed',
+		blocked: 'Blocked',
+		modes: { eachCall: 'Ask for permission', always: 'Always' },
+		modeHint:
+			'Click to switch between asking for permission in every new call and always allowed.',
+		approvedNow: 'Approved for this call',
+		forget: (name: string) => `Forget ${name}`,
+		unknownUser: (id: string) => `User …${id.slice(-4)}`,
+		nobody: 'Nobody yet.',
+		joined: 'Joined memeboards',
+		joinedEmpty:
+			"Join a friend's memeboard from their Discord profile, or ask to join from your friends list.",
+		boardOf: (name: string) => `${name}'s memes`,
+		fireHint: 'Click a meme to fire it on their screen.',
+		boardEmpty: 'They have no memes yet.',
+		leave: 'Leave',
+		friends: 'Friends',
+		friendsEmpty: 'Your Discord friends show up here.',
+		sharingNow: 'Sharing memes',
+		online: 'Online',
+		offline: 'Offline',
+		askToJoin: 'Ask to join',
+		asked: 'Asked',
+		joinedBadge: 'Joined',
+		offlineCount: (n: number) => `${n} offline`,
+		kinds: { gif: 'GIF', image: 'Image', video: 'Video', audio: 'Sound only' },
+		notices: {
+			sent: 'Sent',
+			rate_limited:
+				"Discord's limit for KawaGIIF was reached. Try again later.",
+			send_failed: "Couldn't send it.",
+			join_failed: "Couldn't join that memeboard.",
+			host_left: 'Your friend stopped sharing their memes.',
+			login_failed: "Couldn't sign in with Discord.",
+			host_failed: "Couldn't open your memeboard on Discord.",
+			request_sent: 'Asked to join. Waiting for their answer.',
+			request_failed: "Couldn't ask to join.",
+		},
+	},
+
 	settings: {
 		title: 'Settings',
 		sections: {
@@ -470,6 +573,7 @@ export const en = {
 			label: 'Navigation animations',
 			hint: 'Screens switch instantly and the mascot holds still when this option is turned off.',
 		},
+		version: (version: string) => `KawaGIIF v${version}`,
 		showMascot: {
 			label: 'Show mascot',
 			hint: 'The chibi in Home, Settings, the Editor and the empty Library.',

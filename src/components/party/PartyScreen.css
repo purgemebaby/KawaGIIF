@@ -1,0 +1,537 @@
+.party-screen {
+	padding: var(--kg-space-6);
+	color: var(--kg-fg);
+}
+
+.party-me {
+	align-items: center;
+	gap: var(--kg-space-3);
+}
+
+.party-muted {
+	margin: 0;
+	color: var(--kg-fg-muted);
+	font-size: var(--kg-text-sm);
+}
+
+.party-error {
+	margin: 0;
+	color: var(--kg-danger);
+	font-size: var(--kg-text-sm);
+}
+
+/* Three columns: you, the boards you joined (the widest), your friends. They stack when the window narrows. */
+.party-layout {
+	display: grid;
+	grid-template-columns: minmax(280px, 340px) minmax(0, 1fr) minmax(
+			240px,
+			300px
+		);
+	gap: var(--kg-space-5);
+	align-items: start;
+}
+
+@media (max-width: 1180px) {
+	.party-layout {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	}
+
+	.party-column-wide {
+		grid-column: 1 / -1;
+		grid-row: 1;
+	}
+}
+
+@media (max-width: 760px) {
+	.party-layout {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+.party-column {
+	display: grid;
+	gap: var(--kg-space-4);
+	min-width: 0;
+}
+
+/* the wizard floats in the bottom-right corner, his feet a little below the window edge */
+.party-wizard {
+	--wizard-w: clamp(150px, 16vw, 220px);
+
+	position: fixed;
+	right: var(--kg-space-5);
+	bottom: calc(var(--wizard-w) * -0.06);
+	z-index: 6;
+}
+
+/* too little room: he'd cover the cards */
+@media (max-width: 760px), (max-height: 560px) {
+	.party-wizard {
+		display: none;
+	}
+}
+
+/* Not connected: the wizard levitating the Discord sign, beside the pitch. */
+.party-hero {
+	display: flex;
+	align-items: center;
+	gap: var(--kg-space-6);
+	max-width: 980px;
+	margin-inline: auto;
+	padding: var(--kg-space-6);
+}
+
+.party-hero-wizard {
+	--wizard-w: clamp(200px, 26vw, 300px);
+
+	flex: none;
+	/* room for the Discord sign, which floats out past his hand */
+	margin-right: calc(var(--wizard-w) * 0.22);
+}
+
+.party-hero-text {
+	display: grid;
+	gap: var(--kg-space-4);
+	min-width: 0;
+}
+
+.party-hero-title {
+	margin: 0;
+	font-family: var(--kg-font-heading);
+	font-size: clamp(24px, 3vw, 34px);
+	font-weight: 600;
+	line-height: 1.15;
+	color: var(--kg-title-keyline);
+	text-wrap: balance;
+}
+
+.party-hero-pitch {
+	margin: 0;
+	color: var(--kg-fg-muted);
+	font-size: var(--kg-text-lg);
+	line-height: 1.5;
+}
+
+.party-hero-steps {
+	display: grid;
+	gap: var(--kg-space-2);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.party-hero-steps li {
+	display: flex;
+	align-items: center;
+	gap: var(--kg-space-3);
+}
+
+.party-hero-step-number {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 26px;
+	height: 26px;
+	border: 2px solid var(--kg-px-ink);
+	border-radius: 50%;
+	background: var(--kg-px-purple);
+	color: var(--kg-px-ink);
+	font-family: var(--kg-font-heading);
+	font-weight: 700;
+}
+
+.party-hero-actions {
+	display: grid;
+	justify-items: start;
+	gap: var(--kg-space-2);
+}
+
+.party-connect {
+	gap: var(--kg-space-2);
+}
+
+.party-connect-logo {
+	width: 20px;
+	height: 20px;
+	fill: currentColor;
+}
+
+@media (max-width: 760px) {
+	.party-hero {
+		flex-direction: column;
+		text-align: center;
+	}
+
+	.party-hero-steps li {
+		text-align: start;
+	}
+
+	.party-hero-actions {
+		justify-items: center;
+	}
+}
+
+/* People: an avatar with a name and a quieter line under it. */
+.party-avatar {
+	flex: none;
+	border-radius: 50%;
+	object-fit: cover;
+	background: var(--kg-bg-raised);
+}
+
+.party-avatar-initial {
+	display: inline-grid;
+	place-items: center;
+	background: var(--kg-px-deep);
+	color: var(--kg-px-white);
+	font-family: var(--kg-font-heading);
+	font-weight: 600;
+	font-size: 0.8em;
+}
+
+.party-person {
+	display: flex;
+	align-items: center;
+	gap: var(--kg-space-3);
+	min-width: 0;
+}
+
+.party-person-text {
+	display: grid;
+	min-width: 0;
+}
+
+.party-person-name {
+	overflow: hidden;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.party-person-meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--kg-space-1) var(--kg-space-2);
+	color: var(--kg-fg-muted);
+	font-size: var(--kg-text-sm);
+}
+
+.party-badge {
+	padding: 1px 8px;
+	border-radius: 999px;
+	background: var(--kg-accent-soft);
+	color: var(--kg-fg);
+	font-size: var(--kg-text-sm);
+	white-space: nowrap;
+}
+
+.party-badge.is-joined {
+	flex: none;
+}
+
+/* Your party card */
+.party-sharing {
+	display: flex;
+	align-items: center;
+	gap: var(--kg-space-2);
+}
+
+.party-sharing > .settings-row {
+	flex: 1;
+	min-width: 0;
+}
+
+.party-voice {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--kg-space-2);
+	margin: var(--kg-space-2) 0;
+	padding: var(--kg-space-2) var(--kg-space-3);
+	border-radius: var(--kg-radius-md);
+	background: var(--kg-bg-raised);
+	font-size: var(--kg-text-sm);
+}
+
+.party-voice.is-none {
+	color: var(--kg-fg-muted);
+}
+
+.party-voice.is-call .party-voice-label {
+	font-weight: 600;
+}
+
+.party-faces {
+	display: flex;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* overlapping faces, like a call's participant strip */
+.party-faces li + li {
+	margin-left: -8px;
+}
+
+.party-faces .party-avatar {
+	outline: 2px solid var(--kg-bg-raised);
+}
+
+.party-subsection {
+	padding-top: var(--kg-space-3);
+}
+
+.party-subsection h3 {
+	margin: 0 0 var(--kg-space-2);
+	font-size: var(--kg-text-md);
+	font-weight: 600;
+}
+
+.party-requests,
+.party-chips,
+.party-friends {
+	display: flex;
+	flex-direction: column;
+	gap: var(--kg-space-2);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.party-request {
+	display: grid;
+	gap: var(--kg-space-2);
+	padding: var(--kg-space-2) var(--kg-space-3);
+	border: 1.5px dashed var(--kg-accent);
+	border-radius: var(--kg-radius-md);
+	background: var(--kg-accent-soft);
+}
+
+.party-request-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--kg-space-1);
+}
+
+.party-chips {
+	flex-direction: row;
+	flex-wrap: wrap;
+}
+
+.party-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--kg-space-2);
+	max-width: 100%;
+	padding: 3px 4px 3px 3px;
+	border: 1px solid var(--kg-border);
+	border-radius: 999px;
+	background: var(--kg-bg-raised);
+	font-size: var(--kg-text-sm);
+}
+
+.party-chip.is-waiting {
+	border-style: dashed;
+}
+
+.party-chip.is-blocked {
+	opacity: 0.7;
+}
+
+.party-chip-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* the mode toggles between "each call" and "always" */
+.party-mode {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 1px 8px;
+	border: 1px solid var(--kg-accent);
+	border-radius: 999px;
+	background: transparent;
+	color: var(--kg-fg);
+	font: inherit;
+	font-size: 11px;
+	cursor: pointer;
+}
+
+.party-mode:hover {
+	background: var(--kg-accent-soft);
+}
+
+.party-mode-dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: #5ee29a;
+}
+
+.party-chip-x {
+	width: 20px;
+	height: 20px;
+	border: none;
+	border-radius: 50%;
+	background: transparent;
+	color: var(--kg-fg-muted);
+	cursor: pointer;
+	line-height: 1;
+}
+
+.party-chip-x:hover {
+	background: var(--kg-accent-soft);
+	color: var(--kg-fg);
+}
+
+/* Joined memeboards: one card per friend, their memes as tiles to tap */
+.party-empty {
+	padding: var(--kg-space-4) 0;
+}
+
+.party-boards {
+	display: grid;
+	gap: var(--kg-space-4);
+}
+
+.party-board {
+	padding: var(--kg-space-3);
+	border-radius: var(--kg-radius-md);
+	background: var(--kg-bg-raised);
+}
+
+.party-board-header {
+	display: flex;
+	align-items: center;
+	gap: var(--kg-space-3);
+	margin-bottom: var(--kg-space-3);
+}
+
+.party-board-header .party-person-text {
+	flex: 1;
+}
+
+.party-memes {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(112px, 100%), 1fr));
+	gap: var(--kg-space-3);
+}
+
+.party-meme {
+	display: grid;
+	gap: var(--kg-space-1);
+	min-width: 0;
+	padding: 0;
+	border: none;
+	background: transparent;
+	color: var(--kg-fg);
+	font: inherit;
+	text-align: center;
+	cursor: pointer;
+}
+
+.party-meme-thumb {
+	position: relative;
+	display: grid;
+	place-items: center;
+	aspect-ratio: 1;
+	overflow: hidden;
+	border: 2px solid var(--kg-border);
+	border-radius: var(--kg-radius-md);
+	background: var(--kg-island-bg);
+	transition:
+		transform var(--kg-dur-fast) var(--kg-ease-pop),
+		border-color var(--kg-dur-fast) var(--kg-ease-out);
+}
+
+.party-meme-thumb img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	/* the previews are 32 px: keep them crisp pixels rather than a blur */
+	image-rendering: pixelated;
+}
+
+.party-meme:hover .party-meme-thumb,
+.party-meme:focus-visible .party-meme-thumb {
+	border-color: var(--kg-accent);
+	transform: translateY(-2px) scale(1.03);
+}
+
+.party-meme:active .party-meme-thumb {
+	transform: translateY(1px) scale(0.97);
+}
+
+.party-meme-kind {
+	position: absolute;
+	right: 4px;
+	bottom: 4px;
+	padding: 0 6px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--kg-bg) 75%, transparent);
+	color: var(--kg-fg-muted);
+	font-size: 10px;
+}
+
+.party-meme-name {
+	overflow: hidden;
+	font-size: var(--kg-text-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Friends */
+.party-friend {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--kg-space-2);
+}
+
+.party-friend.is-offline {
+	opacity: 0.6;
+}
+
+.party-avatar-wrap {
+	position: relative;
+	flex: none;
+	display: inline-flex;
+}
+
+.party-status {
+	position: absolute;
+	right: -1px;
+	bottom: -1px;
+	width: 11px;
+	height: 11px;
+	border: 2px solid var(--kg-island-bg);
+	border-radius: 50%;
+	background: var(--kg-fg-muted);
+}
+
+.party-status.is-online {
+	background: #5ee29a;
+}
+
+.party-offline-toggle {
+	padding: var(--kg-space-1) 0;
+	border: none;
+	background: transparent;
+	color: var(--kg-fg-muted);
+	font: inherit;
+	font-size: var(--kg-text-sm);
+	cursor: pointer;
+}
+
+.party-offline-toggle:hover {
+	color: var(--kg-fg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.party-meme-thumb {
+		transition: none;
+	}
+}

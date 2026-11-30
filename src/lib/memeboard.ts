@@ -13,11 +13,14 @@ export interface PathPoint {
 	y: number;
 }
 
+export type PartyMix = 'random' | 'same';
+
 export type Animation =
 	| { kind: 'static' }
 	| { kind: 'pop'; enter_ms: number; exit_ms: number }
 	| { kind: 'dvd_bounce'; colors: boolean }
-	| { kind: 'bounce' }
+	/** Hops in place: `height` of the monitor's height, a hop every `hop_ms`, squashed by `squash` on landing. */
+	| { kind: 'bounce'; height: number; hop_ms: number; squash: number }
 	| { kind: 'shake'; intensity: number }
 	/** `at`: where on the other axis it crosses, 0..1 of the monitor (height for left/right, else width); `random_at`
 	 picks it anew on each play. */
@@ -25,8 +28,8 @@ export type Animation =
 	/** `at`: where along the width it falls, 0..1, or anywhere with `random_at`. */
 	| { kind: 'fall'; at: number; random_at: boolean }
 	| { kind: 'path'; points: PathPoint[] }
-	/** Tiny pop-ups of the saved memes' media, `count` of them (5..60). */
-	| { kind: 'party'; count: number }
+	/** Tiny pop-ups, `count` of them (5..60): the saved memes' media at random, or copies of this meme's (`mix`). */
+	| { kind: 'party'; count: number; mix: PartyMix }
 	/** In a corner, `margin` (0..0.2 of the shorter side) in: a combo counter that grows flames every `step` presses
 	 and resets after `window_ms` without one. */
 	| {
@@ -103,6 +106,10 @@ export interface Meme {
 	hotkey: string | null;
 	behaviour: Behaviour;
 	fire_count: number;
+	/** Green-screen keying: null follows what the stage detects in the picture. */
+	chroma_key: boolean | null;
+	/** A white outline around the picture, like a sticker. */
+	sticker: boolean;
 }
 
 export interface MemeView extends Meme {
@@ -167,6 +174,9 @@ export const ANIMATION_KINDS: AnimationKind[] = [
 
 // must match memeboard.rs
 export const PARTY_COUNT_RANGE: [number, number] = [5, 60];
+export const BOUNCE_HEIGHT_RANGE: [number, number] = [0.03, 0.4];
+export const BOUNCE_HOP_RANGE: [number, number] = [200, 1500];
+export const BOUNCE_MAX_SQUASH = 0.3;
 export const COMBO_STEP_RANGE: [number, number] = [2, 6];
 // the longest window is the most a meme lasts (`max_meme_ms`)
 export const COMBO_WINDOW_MIN = 1000;
@@ -195,7 +205,9 @@ export function defaultAnimation(kind: AnimationKind): Animation {
 		case 'shake':
 			return { kind, intensity: SHAKE_INTENSITY };
 		case 'party':
-			return { kind, count: 20 };
+			return { kind, count: 20, mix: 'random' };
+		case 'bounce':
+			return { kind, height: 0.12, hop_ms: 450, squash: 0.08 };
 		case 'combo':
 			return {
 				kind,

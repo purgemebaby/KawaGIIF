@@ -18,6 +18,7 @@ import StorageScreen from '../components/StorageScreen';
 import EditorScreen from '../components/EditorScreen';
 import SettingsScreen from '../components/SettingsScreen';
 import MemeboardScreen from '../components/memeboard/MemeboardScreen';
+import PartyScreen from '../components/party/PartyScreen';
 import LoadingScreen from '../components/LoadingScreen';
 import Toast from '../components/ui/Toast';
 import Modal, { MODAL_ROOT_ID } from '../components/ui/Modal';
@@ -51,6 +52,7 @@ function ScreenView({ id, quiet, booting, onNavigate }: ScreenViewProps) {
 				{id === 'storage' && <StorageScreen />}
 				{id === 'editor' && <EditorScreen />}
 				{id === 'memeboard' && <MemeboardScreen />}
+				{id === 'party' && <PartyScreen />}
 				{id === 'settings' && <SettingsScreen />}
 			</div>
 		</>
@@ -119,6 +121,10 @@ function ControlApp() {
 	);
 
 	useTauriEvent('close-requested', () => requestExit({ kind: 'hide' }));
+	// a friend's Discord Join: their memes show in the Memeboard
+	useTauriEvent('discord-open', () =>
+		requestExit({ kind: 'navigate', screen: 'party' }),
+	);
 
 	const resolveExit = async (action: 'save' | 'discard') => {
 		if (!pendingExit) return;

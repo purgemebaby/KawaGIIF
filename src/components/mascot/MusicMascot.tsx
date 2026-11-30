@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import musicChibi from '../../assets/mascot/library-music.png';
+import musicChibi from '../../assets/mascot/library-music.webp';
 import './Mascot.css';
 
 type NoteShape = 'eighth' | 'beamed';
@@ -15,61 +15,45 @@ interface Note {
 	tilt: number;
 }
 
-// Where the earcups sit on the picture (fractions of the 518x800 canvas).
+// Where the earcups sit on the picture (fractions of the 668x640 canvas).
 const EARCUPS = {
-	left: { x: 0.2, y: 0.38 },
-	right: { x: 0.9, y: 0.3 },
+	left: { x: 0.14, y: 0.6 },
+	right: { x: 0.88, y: 0.53 },
 } as const;
 
-// Three notes per earcup, one after another, so the music never stops.
+// Two notes per earcup, one after another, so the music never stops.
 const NOTES: readonly Note[] = [
 	{
 		shape: 'eighth',
 		side: 'left',
 		color: 'var(--kg-px-pink)',
 		delay: 0,
-		drift: -1.6,
-		tilt: -18,
+		drift: -1.2,
+		tilt: -12,
 	},
 	{
 		shape: 'beamed',
 		side: 'right',
 		color: 'var(--kg-px-sky)',
-		delay: 0.4,
-		drift: 1.4,
-		tilt: 16,
+		delay: 0.8,
+		drift: 1,
+		tilt: 10,
 	},
 	{
 		shape: 'beamed',
 		side: 'left',
 		color: 'var(--kg-px-sun)',
-		delay: 0.8,
-		drift: -1.1,
-		tilt: -10,
+		delay: 1.6,
+		drift: -0.9,
+		tilt: -8,
 	},
 	{
 		shape: 'eighth',
 		side: 'right',
 		color: 'var(--kg-px-purple)',
-		delay: 1.2,
-		drift: 1.8,
-		tilt: 22,
-	},
-	{
-		shape: 'eighth',
-		side: 'left',
-		color: 'var(--kg-px-sky)',
-		delay: 1.6,
-		drift: -2,
-		tilt: -24,
-	},
-	{
-		shape: 'eighth',
-		side: 'right',
-		color: 'var(--kg-px-pink)',
-		delay: 2,
-		drift: 1.1,
-		tilt: 12,
+		delay: 2.4,
+		drift: 1.3,
+		tilt: 14,
 	},
 ];
 
@@ -108,7 +92,7 @@ function NoteGlyph({ shape }: { shape: NoteShape }) {
 	);
 }
 
-/** The Audio tab's chibi: rises from the bottom-right corner up to mid-torso, sways to the music and notes float out of the headphones. */
+/** The Audio tab's chibi: peeks up from the bottom-right corner, sways gently to the music and notes float out of the headphones. */
 function MusicMascot() {
 	return (
 		<div className="music-mascot" aria-hidden="true">

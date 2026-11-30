@@ -497,6 +497,40 @@ export const SKETCH_ICONS = {
 			},
 		],
 	},
+	wand: {
+		base: [
+			{
+				// the stick, from the hand (bottom left) to the tip
+				points: [
+					[4.2, 18.6],
+					[14.6, 8.2],
+					[16.2, 9.8],
+					[5.8, 20.2],
+				],
+				closed: true,
+				fill: 'var(--kg-px-purple)',
+			},
+			{
+				// the grip band
+				points: [
+					[6.4, 16.4],
+					[8, 18],
+				],
+			},
+			{
+				// the star at its tip
+				points: starPoints(17.2, 6.8, 4.2, 1.8, 5, -Math.PI / 2),
+				closed: true,
+				fill: 'var(--kg-px-sun)',
+			},
+			{
+				// a spark flying off
+				points: starPoints(7, 6, 1.8, 0.6, 4, 0),
+				closed: true,
+				fill: 'var(--kg-px-pink)',
+			},
+		],
+	},
 	cassette: {
 		base: [
 			{

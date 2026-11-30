@@ -177,3 +177,12 @@
 		var(--kg-well-shadow),
 		0 0 0 2px var(--kg-accent);
 }
+
+/* the version, small and quiet at the end of the side column */
+.settings-version {
+	margin: 0;
+	color: var(--kg-fg-muted);
+	font-size: var(--kg-text-sm);
+	text-align: center;
+	opacity: 0.8;
+}

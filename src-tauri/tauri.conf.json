@@ -16,7 +16,7 @@
         "default-src": "'self'",
         "script-src": "'self'",
         "style-src": "'self' 'unsafe-inline'",
-        "img-src": "'self' asset: http://asset.localhost data: blob:",
+        "img-src": "'self' asset: http://asset.localhost data: blob: https://cdn.discordapp.com",
         "media-src": "'self' asset: http://asset.localhost blob:",
         "connect-src": "ipc: http://ipc.localhost asset: http://asset.localhost",
         "worker-src": "'self' blob:",

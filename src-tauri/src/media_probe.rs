@@ -1,5 +1,5 @@
 /** Reads the real codec metadata of a file, beyond its magic bytes: an audio file must hold a track its codec can
- decode, and an MP4 must hold a video track. Returns the duration, size and audio facts the memeboard needs. */
+ decode, and an MP4 or WebM must hold a video track. Returns the duration, size and audio facts the memeboard needs. */
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
@@ -142,6 +142,7 @@ fn child<'a>(data: &'a [u8], name: &[u8; 4]) -> Option<&'a [u8]> {
     children(data).find(|(n, _)| n == name).map(|(_, body)| body)
 }
 
+fn be_u16(data: &[u8], at: usize) -> Option<u16> { Some(u16::from_be_bytes(data.get(at..at + 2)?.try_into().ok()?)) }
 fn be_u32(data: &[u8], at: usize) -> Option<u32> { Some(u32::from_be_bytes(data.get(at..at + 4)?.try_into().ok()?)) }
 fn be_u64(data: &[u8], at: usize) -> Option<u64> { Some(u64::from_be_bytes(data.get(at..at + 8)?.try_into().ok()?)) }
 
@@ -177,6 +178,141 @@ fn parse_moov(moov: &[u8]) -> Option<Mp4Info> {
 }
 
 
+// WebM
+/** How much of a WebM is read: its header and track list come before the first frames. */
+const WEBM_HEAD_BYTES: u64 = 4 * 1024 * 1024;
+const EBML: u32 = 0x1A45_DFA3;
+const DOC_TYPE: u32 = 0x4282;
+const SEGMENT: u32 = 0x1853_8067;
+const INFO: u32 = 0x1549_A966;
+const TIMESTAMP_SCALE: u32 = 0x2A_D7B1;
+const DURATION: u32 = 0x4489;
+const TRACKS: u32 = 0x1654_AE6B;
+const TRACK_ENTRY: u32 = 0xAE;
+const TRACK_TYPE: u32 = 0x83;
+const CODEC_ID: u32 = 0x86;
+const VIDEO: u32 = 0xE0;
+const PIXEL_WIDTH: u32 = 0xB0;
+const PIXEL_HEIGHT: u32 = 0xBA;
+/** The video codecs WebView2 plays from a WebM; VP8 and VP9 can carry transparency. */
+const WEBM_VIDEO_CODECS: [&[u8]; 3] = [b"V_VP8", b"V_VP9", b"V_AV1"];
+
+/** What the header of a WebM says. The duration is missing in some live recordings. */
+#[derive(Debug, PartialEq)]
+pub struct WebmInfo { pub duration_ms: Option<u32>, pub width: u32, pub height: u32 }
+
+/** Reads the header of a WebM: its document type must be `webm` and it must hold a VP8, VP9 or AV1 video track. */
+pub fn probe_webm(path: &Path) -> Option<WebmInfo> {
+    let mut head = Vec::new();
+    File::open(path).ok()?.take(WEBM_HEAD_BYTES).read_to_end(&mut head).ok()?;
+    parse_webm(&head)
+}
+
+fn parse_webm(data: &[u8]) -> Option<WebmInfo> {
+    let mut top = elements(data);
+    let header = top.next().filter(|(id, _)| *id == EBML)?.1;
+    if ebml_child(header, DOC_TYPE)? != b"webm" { return None; }
+    let segment = top.find(|(id, _)| *id == SEGMENT)?.1;
+    let duration_ms = ebml_child(segment, INFO).and_then(webm_duration_ms);
+    let tracks = ebml_child(segment, TRACKS)?;
+    let (width, height) = elements(tracks).filter(|(id, _)| *id == TRACK_ENTRY).find_map(|(_, entry)| {
+        if ebml_uint(ebml_child(entry, TRACK_TYPE)?)? != 1 { return None; }
+        let codec = ebml_child(entry, CODEC_ID)?.split(|b| *b == 0).next()?;
+        if !WEBM_VIDEO_CODECS.contains(&codec) { return None; }
+        let video = ebml_child(entry, VIDEO)?;
+        let side = |id| ebml_child(video, id).and_then(ebml_uint).and_then(|v| u32::try_from(v).ok());
+        Some((side(PIXEL_WIDTH)?, side(PIXEL_HEIGHT)?))
+    })?;
+    Some(WebmInfo { duration_ms, width, height })
+}
+
+/** Reads an EBML variable-length number at `at` as (value, length). Element ids keep their length marker bit. */
+fn vint(data: &[u8], at: usize, keep_marker: bool) -> Option<(u64, usize)> {
+    let first = *data.get(at)?;
+    let len = first.leading_zeros() as usize + 1;
+    if len > 8 { return None; }
+    let lead = if keep_marker { first } else { first & (0xFF_u16 >> len) as u8 };
+    let value = data.get(at + 1..at + len)?.iter().fold(u64::from(lead), |acc, b| acc << 8 | u64::from(*b));
+    Some((value, len))
+}
+
+/** The EBML elements laid out in `data` as (id, body). An element of unknown size (a live recording's segment), or
+ one running past the end of what was read, is cut at the end of `data`. */
+fn elements(data: &[u8]) -> impl Iterator<Item = (u32, &[u8])> {
+    let mut pos = 0usize;
+    std::iter::from_fn(move || {
+        let (id, id_len) = vint(data, pos, true)?;
+        let (size, size_len) = vint(data, pos + id_len, false)?;
+        let start = pos + id_len + size_len;
+        let unknown = size == (1u64 << (7 * size_len)) - 1;
+        let end = if unknown { data.len() } else { start.saturating_add(usize::try_from(size).ok()?).min(data.len()) };
+        let body = data.get(start..end)?;
+        pos = end;
+        Some((u32::try_from(id).ok()?, body))
+    })
+}
+
+fn ebml_child(data: &[u8], id: u32) -> Option<&[u8]> {
+    elements(data).find(|(child, _)| *child == id).map(|(_, body)| body)
+}
+
+fn ebml_uint(body: &[u8]) -> Option<u64> {
+    (body.len() <= 8).then(|| body.iter().fold(0u64, |acc, b| acc << 8 | u64::from(*b)))
+}
+
+/** The segment's duration in ms: a float counted in `TimestampScale` nanoseconds (1 ms unless it says otherwise). */
+fn webm_duration_ms(info: &[u8]) -> Option<u32> {
+    let scale = ebml_child(info, TIMESTAMP_SCALE).and_then(ebml_uint).unwrap_or(1_000_000);
+    let duration = ebml_child(info, DURATION)?;
+    let ticks = match duration.len() {
+        4 => f64::from(f32::from_be_bytes(duration.try_into().ok()?)),
+        8 => f64::from_be_bytes(duration.try_into().ok()?),
+        _ => return None,
+    };
+    let ms = (ticks * scale as f64 / 1e6).round();
+    (ms.is_finite() && ms > 0.0).then(|| ms.min(f64::from(u32::MAX)) as u32)
+}
+
+
+// APNG
+/** What an animated PNG's chunks say: its frame count and the length of one loop. */
+#[derive(Debug, PartialEq)]
+pub struct ApngInfo { pub frames: u32, pub duration_ms: u32 }
+
+/** Walks the chunks of a PNG without decoding them: `Some` when an `acTL` chunk before the image data marks it
+ animated (APNG) with more than one frame. Each `fcTL` adds its frame's delay (a zero denominator means 1/100 s). */
+pub fn probe_apng(path: &Path) -> Option<ApngInfo> {
+    let mut file = std::io::BufReader::new(File::open(path).ok()?);
+    file.seek(SeekFrom::Start(8)).ok()?;
+    let mut frames = None;
+    let mut duration_ms = 0u32;
+    let mut head = [0u8; 8];
+    while file.read_exact(&mut head).is_ok() {
+        let len = be_u32(&head, 0)?;
+        let kind = &head[4..8];
+        if kind == b"IEND" || (kind == b"IDAT" && frames.is_none()) { break; }
+        let mut body = Vec::new();
+        if (kind == b"acTL" || kind == b"fcTL") && len <= 64 {
+            body.resize(len as usize, 0);
+            file.read_exact(&mut body).ok()?;
+            file.seek_relative(4).ok()?;
+        } else {
+            file.seek_relative(i64::from(len) + 4).ok()?;
+        }
+        match kind {
+            b"acTL" => frames = Some(be_u32(&body, 0)?),
+            b"fcTL" => {
+                let delay = u32::from(be_u16(&body, 20)?);
+                let per_second = match be_u16(&body, 22)? { 0 => 100, den => u32::from(den) };
+                duration_ms = duration_ms.saturating_add(delay * 1000 / per_second);
+            }
+            _ => {}
+        }
+    }
+    frames.filter(|n| *n > 1).map(|frames| ApngInfo { frames, duration_ms })
+}
+
+
 
 #[cfg(test)]
 mod tests {
@@ -207,6 +343,59 @@ mod tests {
             &2u16.to_le_bytes(), &16u16.to_le_bytes()].concat();
         [&b"RIFF"[..], &(36 + data_len).to_le_bytes(), b"WAVE", b"fmt ", &16u32.to_le_bytes(), &fmt,
             b"data", &data_len.to_le_bytes(), &vec![0u8; data_len as usize]].concat()
+    }
+
+    /// One EBML element whose body is under 127 bytes: id bytes, a one-byte size, body.
+    fn el(id: &[u8], body: &[u8]) -> Vec<u8> { [id, &[0x80 | body.len() as u8], body].concat() }
+    fn webm(doc_type: &[u8], codec: &[u8]) -> Vec<u8> {
+        let info = el(&[0x15, 0x49, 0xA9, 0x66], &[el(&[0x2A, 0xD7, 0xB1], &[0x0F, 0x42, 0x40]), el(&[0x44, 0x89], &2500f32.to_be_bytes())].concat());
+        let sound = el(&[0xAE], &[el(&[0x83], &[2]), el(&[0x86], b"A_OPUS")].concat());
+        let video = el(&[0xAE], &[el(&[0x83], &[1]), el(&[0x86], codec), el(&[0xE0], &[el(&[0xB0], &[0x02, 0x80]), el(&[0xBA], &[0x01, 0x68])].concat())].concat());
+        let tracks = el(&[0x16, 0x54, 0xAE, 0x6B], &[sound, video].concat());
+        // the segment of a live recording: unknown size
+        let segment = [&[0x18, 0x53, 0x80, 0x67, 0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF][..], &info, &tracks].concat();
+        [el(&[0x1A, 0x45, 0xDF, 0xA3], &el(&[0x42, 0x82], doc_type)), segment].concat()
+    }
+
+    /// One PNG chunk: big-endian length, type, body, and a CRC the walk doesn't check.
+    fn chunk(kind: &[u8; 4], body: &[u8]) -> Vec<u8> { [&(body.len() as u32).to_be_bytes()[..], kind, body, &[0; 4]].concat() }
+    fn fctl(delay: u16, per_second: u16) -> Vec<u8> {
+        chunk(b"fcTL", &[&[0u8; 20][..], &delay.to_be_bytes(), &per_second.to_be_bytes(), &[0, 0]].concat())
+    }
+    fn png_file(name: &str, chunks: &[Vec<u8>]) -> Option<ApngInfo> {
+        let path = std::env::temp_dir().join(name);
+        let ihdr = chunk(b"IHDR", &[0u8; 13]);
+        std::fs::write(&path, [&b"\x89PNG\r\n\x1a\n"[..], &ihdr, &chunks.concat(), &chunk(b"IEND", &[])].concat()).unwrap();
+        let info = probe_apng(&path);
+        let _ = std::fs::remove_file(&path);
+        info
+    }
+
+    #[test]
+    fn apng_counts_its_frames_and_delays() {
+        let actl = chunk(b"acTL", &[&3u32.to_be_bytes()[..], &0u32.to_be_bytes()].concat());
+        let frames = [actl, fctl(1, 10), chunk(b"IDAT", &[0; 32]), fctl(25, 0), chunk(b"fdAT", &[0; 32]), fctl(50, 1000), chunk(b"fdAT", &[0; 32])];
+        assert_eq!(png_file("kg_probe_anim.png", &frames), Some(ApngInfo { frames: 3, duration_ms: 400 }));
+    }
+
+    #[test]
+    fn still_png_is_not_animated() {
+        assert_eq!(png_file("kg_probe_still.png", &[chunk(b"IDAT", &[0; 32])]), None);
+        // an acTL after the image data doesn't count
+        let late = chunk(b"acTL", &[&3u32.to_be_bytes()[..], &0u32.to_be_bytes()].concat());
+        assert_eq!(png_file("kg_probe_late.png", &[chunk(b"IDAT", &[0; 32]), late]), None);
+    }
+
+    #[test]
+    fn webm_with_a_vp9_track() {
+        assert_eq!(parse_webm(&webm(b"webm", b"V_VP9")), Some(WebmInfo { duration_ms: Some(2500), width: 640, height: 360 }));
+    }
+
+    #[test]
+    fn webm_without_a_playable_video_is_refused() {
+        assert_eq!(parse_webm(&webm(b"matroska", b"V_VP9")), None);
+        assert_eq!(parse_webm(&webm(b"webm", b"V_MPEG4/ISO/AVC")), None);
+        assert_eq!(parse_webm(b"\x1A\x45\xDF\xA3junk"), None);
     }
 
     #[test]

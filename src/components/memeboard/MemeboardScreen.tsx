@@ -127,10 +127,14 @@ function MemeboardScreen() {
 
 	const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
 
-	useTauriEvent<string>('meme-rejected', (reason) => {
-		setRejected(t.memeboard.rejected(reason));
+	const showRejected = (text: string) => {
+		setRejected(text);
 		window.setTimeout(() => setRejected(null), REJECTED_TOAST_MS);
-	});
+	};
+
+	useTauriEvent<string>('meme-rejected', (reason) =>
+		showRejected(t.memeboard.rejected(reason)),
+	);
 
 	const createMeme = async () => {
 		try {

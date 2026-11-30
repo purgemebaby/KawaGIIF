@@ -2,7 +2,8 @@ import { t } from '../i18n';
 import type { SketchIconName } from '../lib/sketchIcons';
 
 // Menus
-export type Screen = 'home' | 'storage' | 'editor' | 'memeboard' | 'settings';
+export type Screen =
+	'home' | 'storage' | 'editor' | 'memeboard' | 'party' | 'settings';
 
 /** The `Screen` values in nav order. */
 export const SCREENS: Screen[] = [
@@ -10,6 +11,7 @@ export const SCREENS: Screen[] = [
 	'storage',
 	'editor',
 	'memeboard',
+	'party',
 	'settings',
 ];
 
@@ -27,6 +29,7 @@ function navItems(): NavItem[] {
 		{ id: 'storage', label: t.nav.storage, icon: 'folder' },
 		{ id: 'editor', label: t.nav.editor, icon: 'pencil' },
 		{ id: 'memeboard', label: t.nav.memeboard, icon: 'laugh' },
+		{ id: 'party', label: t.nav.party, icon: 'wand' },
 		{ id: 'settings', label: t.nav.settings, icon: 'gear' },
 	];
 }

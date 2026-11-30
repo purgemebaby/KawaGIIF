@@ -137,7 +137,7 @@ pub fn save_video_thumb(request: Request, library: State<LibraryState>) -> AppRe
     let stored_file_name = {
         let index = library.lock();
         let item = index.find(&id).ok_or(AppError::MediaNotFound(id))?;
-        if item.media_type != MediaType::Mp4 { return Err(AppError::BadThumbnail); }
+        if !item.media_type.is_video() { return Err(AppError::BadThumbnail); }
         item.stored_file_name.clone()
     };
     check_poster(bytes)?;

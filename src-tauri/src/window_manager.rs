@@ -306,32 +306,39 @@ pub fn fit_control_to_monitor(window: &WebviewWindow) {
 }
 
 /**
- * Creates all `pool_size()` overlay windows, hidden, during `setup()`: a `transparent(true)` window created later is
- * born without `WS_EX_LAYERED` (opaque white), so placing an animation reuses a free pool window instead.
- *
- * Builder options that look optional but aren't:
- * - `overlay.html`: every window is its own renderer process, so it must not load the control bundle.
+ * A hidden, transparent, borderless, always-on-top window on its own `page`: what overlay slots and the meme stage
+ * are built from. Options that look optional but aren't:
+ * - its own page: every window is its own renderer process, so it must not load the control bundle.
  * - `shadow(false)`: otherwise an undecorated window gets a 1px white border and a hidden frame offset.
  * - `background_color` alpha 0: Windows only honours the webview background alpha when it is exactly 0.
  * - `window_classname`: our own class, so `force_clearbg` doesn't touch the control window's brush.
  */
+fn transparent_window(app: &AppHandle, label: &str, page: &str, title: &str) -> tauri::Result<WebviewWindow> {
+    WebviewWindowBuilder::new(app, label, WebviewUrl::App(page.into()))
+        .additional_browser_args(BROWSER_ARGS)
+        .title(title)
+        .position(0.0, 0.0)
+        .inner_size(200.0, 200.0)
+        .decorations(false)
+        .transparent(true)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .shadow(false)
+        .focused(false)
+        .background_color(Color(0, 0, 0, 0))
+        .window_classname("KawaGIIFOverlay")
+        .visible(false)
+        .build()
+}
+
+/**
+ * Creates all `pool_size()` overlay windows, hidden, during `setup()`: a `transparent(true)` window created later is
+ * born without `WS_EX_LAYERED` (opaque white), so placing an animation reuses a free pool window instead.
+ */
 pub fn create_overlay_pool(app: &AppHandle) -> tauri::Result<()> {
     for (slot, label) in slot_labels().iter().enumerate() {
-        let window = WebviewWindowBuilder::new(app, label, WebviewUrl::App("overlay.html".into()))
-            .additional_browser_args(BROWSER_ARGS)
-            .title("")
-            .position(0.0, 0.0)
-            .inner_size(200.0, 200.0)
-            .decorations(false)
-            .transparent(true)
-            .always_on_top(true)
-            .skip_taskbar(true)
-            .resizable(false)
-            .shadow(false)
-            .background_color(Color(0, 0, 0, 0))
-            .window_classname("KawaGIIFOverlay")
-            .visible(false)
-            .build()?;
+        let window = transparent_window(app, label, "overlay.html", "")?;
 
         set_overlay_click_through(&window, true);
         reapply_overlay_style(&window);
@@ -359,26 +366,10 @@ fn reapply_stage_style(window: &WebviewWindow) {
 /**
  * Creates the memeboard's stage, hidden, during `setup()` for the same reason as the pool (a transparent window
  * created later is opaque). One transparent, always click-through window that covers the cursor's monitor while memes
- * play, all of them drawn inside it. Same builder options as the pool, its own page (`meme-stage.html`).
+ * play, all of them drawn inside it. Its title is the name OBS lists it by, for a Window Capture of the memes.
  */
 pub fn create_meme_stage(app: &AppHandle) -> tauri::Result<()> {
-    let window = WebviewWindowBuilder::new(app, MEME_STAGE_LABEL, WebviewUrl::App("meme-stage.html".into()))
-        .additional_browser_args(BROWSER_ARGS)
-        // the name OBS lists it by, for a Window Capture of the memes
-        .title("KawaGIIF memes")
-        .position(0.0, 0.0)
-        .inner_size(200.0, 200.0)
-        .decorations(false)
-        .transparent(true)
-        .always_on_top(true)
-        .skip_taskbar(true)
-        .resizable(false)
-        .shadow(false)
-        .focused(false)
-        .background_color(Color(0, 0, 0, 0))
-        .window_classname("KawaGIIFOverlay")
-        .visible(false)
-        .build()?;
+    let window = transparent_window(app, MEME_STAGE_LABEL, "meme-stage.html", "KawaGIIF memes")?;
     set_overlay_click_through(&window, true);
     reapply_stage_style(&window);
     Ok(())

@@ -144,9 +144,9 @@ export function poseAt(
 			return { ...base, x, y, hue };
 		}
 		case 'bounce': {
-			const amp = 0.12 * stageH;
-			const hop = Math.abs(Math.sin((Math.PI * m) / 450));
-			const squash = 1 - 0.08 * (1 - hop);
+			const amp = animation.height * stageH;
+			const hop = Math.abs(Math.sin((Math.PI * m) / animation.hop_ms));
+			const squash = 1 - animation.squash * (1 - hop);
 			return { ...base, y: base.y - hop * amp, scale: squash };
 		}
 		case 'shake': {

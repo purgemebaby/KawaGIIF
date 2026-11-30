@@ -1,5 +1,14 @@
 export type MediaType =
-	'gif' | 'mp4' | 'jpeg' | 'png' | 'webp' | 'svg' | 'mp3' | 'wav' | 'ogg';
+	| 'gif'
+	| 'mp4'
+	| 'webm'
+	| 'jpeg'
+	| 'png'
+	| 'webp'
+	| 'svg'
+	| 'mp3'
+	| 'wav'
+	| 'ogg';
 
 /** Visuals go on the desktop and in memes, audio (cassettes) only in memes. */
 export type MediaKind = 'visual' | 'audio';
@@ -32,9 +41,11 @@ export const STATIC_TYPES: MediaType[] = ['jpeg', 'png', 'svg'];
 export const MEDIA_EXTENSIONS = [
 	'gif',
 	'mp4',
+	'webm',
 	'jpg',
 	'jpeg',
 	'png',
+	'apng',
 	'webp',
 	'svg',
 	'mp3',
@@ -55,7 +66,9 @@ export const isAudioType = (type: MediaType | null): boolean =>
 export const kindOf = (type: MediaType): MediaKind =>
 	isAudioType(type) ? 'audio' : 'visual';
 
-export const isVideoType = (type: MediaType | null): boolean => type === 'mp4';
+/** Played by a `<video>`: an MP4, or a WebM (which may be transparent). */
+export const isVideoType = (type: MediaType | null): boolean =>
+	type === 'mp4' || type === 'webm';
 
 export function isImageType(type: MediaType | null): boolean {
 	return type === 'jpeg' || type === 'png' || type === 'webp' || type === 'svg';

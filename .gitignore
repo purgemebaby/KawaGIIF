@@ -44,3 +44,6 @@ graphify-out
 # Windows
 Thumbs.db
 desktop.ini
+
+# Discord Social SDK (proprietary, downloaded from the Discord Developer Portal; never committed)
+src-tauri/vendor/

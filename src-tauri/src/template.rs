@@ -108,6 +108,12 @@ pub struct PlacedMedia {
     pub rotation: f32, // degrees, clockwise, about the media centre
     #[serde(default)]
     pub auto_sized: bool,
+    /// Keys out a green-screen background: `None` follows what the overlay detects in the picture, `Some` is the user's call.
+    #[serde(default)]
+    pub chroma_key: Option<bool>,
+    /// A white outline around the picture, like a sticker.
+    #[serde(default)]
+    pub sticker: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Default, PartialEq)]
@@ -668,6 +674,17 @@ pub fn set_item_playback_rate(app: AppHandle, state: State<EditorState>, instanc
     });
 }
 
+/// `None` goes back to following the green-screen detection.
+#[tauri::command]
+pub fn set_item_chroma_key(app: AppHandle, state: State<EditorState>, instance_id: Uuid, chroma_key: Option<bool>) {
+    update_item(&app, &state, instance_id, "item-chroma-key-changed", chroma_key, |item| item.chroma_key = chroma_key);
+}
+
+#[tauri::command]
+pub fn set_item_sticker(app: AppHandle, state: State<EditorState>, instance_id: Uuid, sticker: bool) {
+    update_item(&app, &state, instance_id, "item-sticker-changed", sticker, |item| item.sticker = sticker);
+}
+
 /// Wraps an angle in degrees into (-180, 180], the same wrap as `normalizeDeg` in overlayGeometry.ts.
 fn normalize_rotation(deg: f32) -> f32 {
     // f32 `%` keeps the sign of its left side, like JS, which is what makes this wrap work
@@ -698,7 +715,7 @@ pub fn rotate_overlay(window: WebviewWindow, state: State<EditorState>, rotation
     Ok(())
 }
 
-/// Resets one placed animation to its defaults: full opacity, normal speed, no rotation, and `auto_sized` reopened. The
+/// Resets one placed animation to its defaults: full opacity, normal speed, no rotation, green-screen detection, and `auto_sized` reopened. The
 /// overlay answers the `item-reset` event by calling `fit_overlay_to_media` again, which restores the size. Position stays.
 #[tauri::command]
 pub fn reset_placed_media(app: AppHandle, state: State<EditorState>, instance_id: Uuid) -> Option<PlacedMedia> {
@@ -709,6 +726,8 @@ pub fn reset_placed_media(app: AppHandle, state: State<EditorState>, instance_id
         item.playback_rate = Some(1.0);
         item.rotation = 0.0;
         item.auto_sized = false;
+        item.chroma_key = None;
+        item.sticker = false;
         let reset = item.clone();
         (reset, editor.slot_of(&instance_id))
     };
@@ -753,6 +772,8 @@ pub fn spawn_placed_media(app: AppHandle, state: State<EditorState>, media_id: U
         playback_rate: Some(1.0),
         rotation: 0.0,
         auto_sized: false,
+        chroma_key: None,
+        sticker: false,
     };
     let instance_id = item.instance_id;
 

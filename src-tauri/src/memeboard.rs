@@ -72,7 +72,16 @@ pub enum Animation {
         #[serde(default = "default_true")]
         colors: bool,
     },
-    Bounce,
+    /// Hops in place: up `height` (a fraction of the monitor's height), one hop every `hop_ms`, squashed by `squash`
+    /// when it lands.
+    Bounce {
+        #[serde(default = "default_bounce_height")]
+        height: f32,
+        #[serde(default = "default_bounce_hop")]
+        hop_ms: u32,
+        #[serde(default = "default_bounce_squash")]
+        squash: f32,
+    },
     /// Trembles in place; `intensity` 0..=1 scales how far.
     Shake {
         #[serde(default = "default_shake")]
@@ -95,10 +104,13 @@ pub enum Animation {
         random_at: bool,
     },
     Path { points: Vec<PathPoint> },
-    /// Tiny pop-ups of every saved meme's visual, `count` of them, scattered over the screen.
+    /// Tiny pop-ups scattered over the screen, `count` of them: every saved meme's visual at random, or copies of
+    /// this meme's own (`mix`).
     Party {
         #[serde(default = "default_party")]
         count: u32,
+        #[serde(default)]
+        mix: PartyMix,
     },
     /// Sits in a corner, `margin` (0..=0.2 of the shorter side) in from the edges, with a fighting-game combo counter:
     /// a press within `window_ms` of the last one adds one (up to `MAX_COMBO`), and every `step` presses the flames
@@ -114,6 +126,11 @@ pub enum Animation {
         window_ms: u32,
     },
 }
+
+/** What a party is made of. */
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum PartyMix { #[default] Random, Same }
 
 /** Where a combo meme sits. */
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -153,6 +170,12 @@ fn default_shake() -> f32 { 0.25 }
 fn half() -> f32 { 0.5 }
 const PARTY_COUNT: std::ops::RangeInclusive<u32> = 5..=60;
 fn default_party() -> u32 { 20 }
+const BOUNCE_HEIGHT: std::ops::RangeInclusive<f32> = 0.03..=0.4;
+const BOUNCE_HOP_MS: std::ops::RangeInclusive<u32> = 200..=1_500;
+const MAX_BOUNCE_SQUASH: f32 = 0.3;
+fn default_bounce_height() -> f32 { 0.12 }
+fn default_bounce_hop() -> u32 { 450 }
+fn default_bounce_squash() -> f32 { 0.08 }
 const COMBO_STEP: std::ops::RangeInclusive<u32> = 2..=6;
 const COMBO_WINDOW_MS: std::ops::RangeInclusive<u32> = 1_000..=MAX_MEME_MS;
 const MAX_COMBO_MARGIN: f32 = 0.2;
@@ -292,6 +315,12 @@ pub struct Meme {
     pub behaviour: Behaviour,
     #[serde(default)]
     pub fire_count: u32,
+    /// Keys out a green-screen background: `None` follows what the stage detects in the picture, `Some` is the user's call.
+    #[serde(default)]
+    pub chroma_key: Option<bool>,
+    /// A white outline around the picture, like a sticker.
+    #[serde(default)]
+    pub sticker: bool,
 }
 impl Meme {
     /// Clamps every number into range and trims the name, so a hand-edited file or a bad call can't break the stage.
@@ -316,7 +345,12 @@ impl Meme {
             }
             Animation::Shake { intensity } => *intensity = finite_or(*intensity, default_shake()).clamp(0.0, 1.0),
             Animation::Cross { at, .. } | Animation::Fall { at, .. } => *at = finite_or(*at, 0.5).clamp(0.0, 1.0),
-            Animation::Party { count } => *count = (*count).clamp(*PARTY_COUNT.start(), *PARTY_COUNT.end()),
+            Animation::Party { count, .. } => *count = (*count).clamp(*PARTY_COUNT.start(), *PARTY_COUNT.end()),
+            Animation::Bounce { height, hop_ms, squash } => {
+                *height = finite_or(*height, default_bounce_height()).clamp(*BOUNCE_HEIGHT.start(), *BOUNCE_HEIGHT.end());
+                *hop_ms = (*hop_ms).clamp(*BOUNCE_HOP_MS.start(), *BOUNCE_HOP_MS.end());
+                *squash = finite_or(*squash, default_bounce_squash()).clamp(0.0, MAX_BOUNCE_SQUASH);
+            }
             Animation::Combo { margin, step, window_ms, .. } => {
                 *margin = finite_or(*margin, default_combo_margin()).clamp(0.0, MAX_COMBO_MARGIN);
                 *step = (*step).clamp(*COMBO_STEP.start(), *COMBO_STEP.end());
@@ -491,6 +525,11 @@ impl MemeboardIndex {
     fn save(&self) -> AppResult<()> { config::write_atomic(&Self::path(), &serde_json::to_vec_pretty(self)?) }
 
     fn find(&self, id: &Uuid) -> Option<&Meme> { self.memes.iter().find(|m| m.id == *id) }
+
+    /// The meme a Discord short id names (the first, should two ever clash).
+    fn find_short(&self, short: &str) -> Option<Uuid> {
+        self.memes.iter().find(|m| crate::discord::protocol::short_id(&m.id) == short).map(|m| m.id)
+    }
 
     fn hotkey_count_except(&self, id: &Uuid) -> usize {
         self.memes.iter().filter(|m| m.id != *id && m.hotkey.is_some()).count()
@@ -684,6 +723,41 @@ pub fn fire_from_args(app: &AppHandle, args: &[String]) -> bool {
     true
 }
 
+/** A meme friends in a Discord call can fire: what it shows, and the picture its preview is made from. */
+pub struct ShareItem { pub id: Uuid, pub name: String, pub kind: crate::discord::protocol::Kind, pub picture: Option<PathBuf> }
+
+/** The memes friends in a Discord call can fire, in the board's order. */
+pub fn share_list(app: &AppHandle) -> Vec<ShareItem> {
+    use crate::discord::protocol::Kind;
+    let memes: Vec<(Uuid, String, Option<Uuid>)> =
+        app.state::<MemeboardState>().lock().index.memes.iter().map(|m| (m.id, m.name.clone(), m.visual)).collect();
+    let library = app.state::<LibraryState>();
+    let index = library.lock();
+    memes.into_iter().map(|(id, name, visual)| {
+        let item = visual.and_then(|v| index.find(&v).filter(|i| !i.media_type.is_audio() && index.has_file(&v)));
+        let Some(item) = item else { return ShareItem { id, name, kind: Kind::Audio, picture: None }; };
+        let kind = match item.media_type { MediaType::Gif => Kind::Gif, t if t.is_video() => Kind::Video, _ => Kind::Image };
+        // the library thumbnail (videos get theirs from the frontend); PNG/JPEG/WebP can fall back to the original
+        let thumb = crate::media_thumbs::thumb_path(&item.stored_file_name);
+        let original = matches!(item.media_type, MediaType::Png | MediaType::Jpeg | MediaType::Webp)
+            .then(|| crate::library::media_dir().join(&item.stored_file_name));
+        let picture = Some(thumb).filter(|p| p.is_file()).or(original);
+        ShareItem { id, name, kind, picture }
+    }).collect()
+}
+
+/**
+ * Fires the meme a friend asked for from Discord, named by its short id (`discord::protocol::short_id`). It goes
+ * through `fire` like a hotkey, so cooldown, refire and the memory check all apply; a refusal is toasted as usual.
+ */
+pub fn fire_short_in_background(app: &AppHandle, short: &str) {
+    let Some(id) = app.state::<MemeboardState>().lock().index.find_short(short) else { return; };
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        if let Err(error) = fire(&handle, id) { let _ = handle.emit("meme-rejected", error.to_string()); }
+    });
+}
+
 
 
 // Firing
@@ -726,7 +800,6 @@ impl StageVisual {
             height: item.info.height,
         }
     }
-
 }
 
 /**
@@ -742,7 +815,7 @@ pub struct PartyVisual {
 
 impl PartyVisual {
     fn of(item: &MediaItem) -> Self {
-        let poster = (item.media_type == MediaType::Mp4)
+        let poster = item.media_type.is_video()
             .then(|| crate::media_thumbs::thumb_path(&item.stored_file_name))
             .filter(|path| path.is_file())
             .map(|path| path.to_string_lossy().into_owned());
@@ -764,8 +837,8 @@ fn media_path(item: &MediaItem) -> PathBuf { crate::library::media_dir().join(&i
 fn media_length(visual: Option<&MediaItem>, audio: Option<&MediaItem>, trim: Option<Trim>) -> Option<u32> {
     let video_sound = visual.filter(|v| v.media_type == MediaType::Mp4 && v.info.has_audio == Some(true));
     // a cut video lasts as long as its part (never past its real end)
-    let visual_length = |v: &MediaItem| match (v.media_type, trim) {
-        (MediaType::Mp4, Some(trim)) => Some(v.info.duration_ms.map_or(trim.length_ms(), |all| {
+    let visual_length = |v: &MediaItem| match trim.filter(|_| v.media_type.is_video()) {
+        Some(trim) => Some(v.info.duration_ms.map_or(trim.length_ms(), |all| {
             trim.end_ms.min(all).saturating_sub(trim.start_ms)
         })),
         _ => v.info.duration_ms,
@@ -824,7 +897,7 @@ fn party_bytes(items: &[&MediaItem]) -> u64 {
     let mut playing = 0;
     let mut total = 0u64;
     for item in items {
-        if item.media_type == MediaType::Mp4 && playing < MAX_PARTY_VIDEOS {
+        if item.media_type.is_video() && playing < MAX_PARTY_VIDEOS {
             playing += 1;
             total = total.saturating_add(frame_bytes(item).saturating_mul(VIDEO_BUFFERED_FRAMES));
         } else if seen.insert(item.id) {
@@ -838,8 +911,8 @@ fn estimated_bytes(visual: Option<&MediaItem>, audio: Option<&MediaItem>, durati
     const PCM_BYTES_PER_MS: u64 = 48 * 2 * 4; // 48 kHz, stereo, f32
     let frame = frame_bytes;
     let visual_bytes = visual.map_or(0, |item| match item.media_type {
-        MediaType::Gif => frame(item).saturating_mul(u64::from(item.info.frame_count.unwrap_or(1).max(1))),
-        MediaType::Mp4 => frame(item).saturating_mul(VIDEO_BUFFERED_FRAMES),
+        MediaType::Gif | MediaType::Png => frame(item).saturating_mul(u64::from(item.info.frame_count.unwrap_or(1).max(1))),
+        t if t.is_video() => frame(item).saturating_mul(VIDEO_BUFFERED_FRAMES),
         _ => frame(item),
     });
     let audio_bytes = audio.map_or(0, |_| PCM_BYTES_PER_MS * u64::from(duration_ms) * outputs.max(1));
@@ -907,7 +980,11 @@ pub fn fire(app: &AppHandle, id: Uuid) -> AppResult<()> {
     let audio = audio.filter(|a| a.media_type.is_audio());
     if visual.is_none() && audio.is_none() { return Err(AppError::MemeEmpty); }
     let party = match meme.animation {
-        Animation::Party { count } => party_picks(app, count),
+        // copies of this meme's own visual; one without a visual (sound only) falls back to the random mix
+        Animation::Party { count, mix } => match (&visual, mix) {
+            (Some(own), PartyMix::Same) => vec![own.clone(); count as usize],
+            _ => party_picks(app, count),
+        },
         _ => Vec::new(),
     };
     // an MP4 with sound plays its own track (decoded by the audio thread, so it follows the output setting) instead of the meme's
@@ -1105,6 +1182,8 @@ pub fn new_meme(state: State<MemeboardState>, name: String) -> Meme {
         hotkey: inner.index.free_default_hotkey(),
         behaviour: Behaviour::default(),
         fire_count: 0,
+        chroma_key: None,
+        sticker: false,
     }.sanitized()
 }
 
@@ -1166,7 +1245,7 @@ pub fn set_stop_hotkey(app: AppHandle, state: State<MemeboardState>, hotkey: Str
     let canonical = {
         let mut inner = state.lock();
         let canonical = inner.index.validate_hotkey(&hotkey, &Uuid::nil()).map_err(AppError::HotkeyRefused)?;
-        inner.index.stop_hotkey = canonical.clone();
+        inner.index.stop_hotkey.clone_from(&canonical);
         inner.index.save()?;
         canonical
     };
@@ -1246,7 +1325,7 @@ mod tests {
                 id: Uuid::new_v4(), name: format!("m{n}"), visual: None, audio: None, animation: Animation::default(),
                 anchor: Anchor::Cursor, size: 0.3, volume: 1.0, duration_ms: None, hotkey: None,
                 motion_speed: 1.0, playback_speed: 1.0, monitor: MonitorChoice::Cursor, trim: None,
-                behaviour: Behaviour::default(), fire_count: 0,
+                behaviour: Behaviour::default(), fire_count: 0, chroma_key: None, sticker: false,
             };
             meme.hotkey = Some((*key).to_owned());
             index.memes.push(meme);
@@ -1314,6 +1393,14 @@ mod tests {
         assert_eq!(meme_from_args(&index, &args(&["kawagiif.exe", &format!("--fire-meme={id}")])), Some(id));
         assert_eq!(meme_from_args(&index, &args(&["kawagiif.exe", "--fire-meme", "nope"])), None);
         assert_eq!(meme_from_args(&index, &args(&["kawagiif.exe"])), None);
+    }
+
+    #[test]
+    fn discord_short_ids_name_a_meme() {
+        let index = index_with(&["F13", "F14"]);
+        let id = index.memes[1].id;
+        assert_eq!(index.find_short(&crate::discord::protocol::short_id(&id)), Some(id));
+        assert_eq!(MemeboardIndex::default().find_short(&crate::discord::protocol::short_id(&id)), None);
     }
 
     #[test]
@@ -1439,15 +1526,25 @@ mod tests {
     #[test]
     fn party_and_combo_load_with_defaults_and_are_clamped() {
         let load = |json: &str| serde_json::from_str::<Animation>(json).unwrap();
-        assert_eq!(load(r#"{"kind":"party"}"#), Animation::Party { count: 20 });
+        assert_eq!(load(r#"{"kind":"party"}"#), Animation::Party { count: 20, mix: PartyMix::Random });
+        assert_eq!(load(r#"{"kind":"party","count":9,"mix":"same"}"#), Animation::Party { count: 9, mix: PartyMix::Same });
         assert_eq!(load(r#"{"kind":"combo"}"#),
             Animation::Combo { corner: Corner::BottomRight, margin: 0.04, step: 3, window_ms: 3_000 });
         let base = index_with(&["F13"]).memes.remove(0);
-        let party = Meme { animation: Animation::Party { count: 900 }, ..base.clone() };
-        assert_eq!(party.sanitized().animation, Animation::Party { count: 60 });
+        let party = Meme { animation: Animation::Party { count: 900, mix: PartyMix::Same }, ..base.clone() };
+        assert_eq!(party.sanitized().animation, Animation::Party { count: 60, mix: PartyMix::Same });
         let combo = Meme { animation: Animation::Combo { corner: Corner::TopLeft, margin: 5.0, step: 1, window_ms: 10 }, ..base };
         assert_eq!(combo.sanitized().animation,
             Animation::Combo { corner: Corner::TopLeft, margin: MAX_COMBO_MARGIN, step: 2, window_ms: 1_000 });
+    }
+
+    #[test]
+    fn bounce_keeps_old_memes_and_is_clamped() {
+        let load = |json: &str| serde_json::from_str::<Animation>(json).unwrap();
+        assert_eq!(load(r#"{"kind":"bounce"}"#), Animation::Bounce { height: 0.12, hop_ms: 450, squash: 0.08 });
+        let base = index_with(&["F13"]).memes.remove(0);
+        let wild = Meme { animation: Animation::Bounce { height: 9.0, hop_ms: 5, squash: f32::NAN }, ..base };
+        assert_eq!(wild.sanitized().animation, Animation::Bounce { height: 0.4, hop_ms: 200, squash: 0.08 });
     }
 
     #[test]

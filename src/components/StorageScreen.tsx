@@ -27,7 +27,6 @@ import MusicMascot from './mascot/MusicMascot';
 import MediaGrid from './MediaGrid';
 import { useImportFlow } from './ImportDialogs';
 import BulkTagPopover from './tags/BulkTagPopover';
-import TagManager from './tags/TagManager';
 import Modal from './ui/Modal';
 import SketchIcon from './ui/SketchIcon';
 import WaveText from './brand/WaveText';
@@ -71,10 +70,8 @@ function StorageScreen() {
 		filters,
 		setFilters,
 		filtered: filteredItems,
-		managingTags,
 		openTags,
-		closeTags,
-		toggleTag,
+		tagManager,
 	} = useMediaFilters(tabItems);
 	const [deleting, setDeleting] = useState<DeleteRequest | null>(null);
 	const [confirmBeforeDelete, setConfirmBeforeDelete] = useState(true);
@@ -323,13 +320,7 @@ function StorageScreen() {
 				)}
 			</section>
 
-			{managingTags && (
-				<TagManager
-					activeFilters={filters.tags}
-					onToggleFilter={toggleTag}
-					onClose={closeTags}
-				/>
-			)}
+			{tagManager}
 
 			{dialogs}
 

@@ -14,6 +14,7 @@ import {
 	poseStyle,
 	visualSize,
 } from '../../lib/memeAnimation';
+import { useMediaEffects } from '../../hooks/useMediaEffects';
 import GifCanvasPlayer from '../GifCanvasPlayer';
 import ComboCounter from './ComboCounter';
 import PartyLayer, { type PartyMedia } from './PartyLayer';
@@ -45,6 +46,10 @@ interface MemeLayerProps {
 	party?: PartyMedia[];
 	/** Combo: this press's count. */
 	combo?: number;
+	/** Green-screen keying: the meme's setting, or null to follow detection. */
+	chromaKey?: boolean | null;
+	/** A white outline around the picture. */
+	sticker?: boolean;
 	onDone?: () => void;
 }
 
@@ -56,11 +61,13 @@ export function TrimmedVideo({
 	url,
 	speed,
 	trim,
+	className,
 	onNatural,
 }: {
 	url: string;
 	speed: number;
 	trim: Trim | null;
+	className?: string;
 	onNatural: (w: number, h: number) => void;
 }) {
 	const ref = useRef<HTMLVideoElement>(null);
@@ -82,6 +89,7 @@ export function TrimmedVideo({
 	return (
 		<video
 			ref={ref}
+			className={className}
 			src={url}
 			autoPlay
 			// a cut video loops by hand: a part that runs to the file's end still has to go back to its start
@@ -122,8 +130,11 @@ function MemeLayer({
 	stack = 0,
 	party = [],
 	combo = 0,
+	chromaKey = null,
+	sticker = false,
 	onDone,
 }: MemeLayerProps) {
+	const effects = useMediaEffects(url, mediaType, chromaKey, sticker);
 	const ref = useRef<HTMLDivElement>(null);
 	// items imported before their size was read report it once loaded
 	const [natural, setNatural] = useState<[number | null, number | null]>([
@@ -204,6 +215,8 @@ function MemeLayer({
 				stageW={stageW}
 				stageH={stageH}
 				loop={loop}
+				// copies of this meme carry its key; a random mix shows other memes, keyed or not
+				popClassName={animation.mix === 'same' ? effects.className : undefined}
 				onDone={onDone}
 			/>
 		);
@@ -235,6 +248,7 @@ function MemeLayer({
 					url={url}
 					speed={speed}
 					trim={trim}
+					className={effects.className}
 					onNatural={onNatural}
 				/>
 			)}
@@ -242,7 +256,11 @@ function MemeLayer({
 				<GifCanvasPlayer
 					src={url}
 					speedMultiplier={speed}
-					className="meme-layer-media"
+					className={
+						effects.className
+							? `meme-layer-media ${effects.className}`
+							: 'meme-layer-media'
+					}
 					onNaturalSize={onNatural}
 				/>
 			)}
@@ -250,6 +268,7 @@ function MemeLayer({
 				<img
 					src={url}
 					alt=""
+					className={effects.className}
 					draggable={false}
 					onLoad={(e) =>
 						onNatural(

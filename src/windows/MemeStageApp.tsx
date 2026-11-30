@@ -85,6 +85,8 @@ function MemeStageApp() {
 								poster: v.poster ? convertFileSrc(v.poster) : null,
 							}))}
 							combo={layer.combo}
+							chromaKey={layer.meme.chroma_key}
+							sticker={layer.meme.sticker}
 							stageW={stageW}
 							stageH={stageH}
 							onDone={() => remove(layer.instance)}

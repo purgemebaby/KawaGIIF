@@ -60,7 +60,7 @@ KawaGIIF lets you drop any GIF, image or looping video straight onto your screen
 
 **Library**
 
-- Import GIF, WEBP, PNG, JPEG, MP4 and SVG files. They are copied into the app's own folder, so moving or deleting the originals never breaks anything.
+- Import GIF, WEBP, PNG (animated too), JPEG, MP4, WebM (transparent ones too) and SVG files. They are copied into the app's own folder, so moving or deleting the originals never breaks anything.
 - Rename items, tag them, and filter by tag, type or name.
 
 **Editor**
@@ -74,6 +74,14 @@ KawaGIIF lets you drop any GIF, image or looping video straight onto your screen
 - Pair an image, GIF or video with an MP3/WAV/OGG sound, pick how it moves (pop, DVD bounce, shake, fall, cross the screen, a path you record, a party of tiny pop-ups, or a combo counter with pixel-art flames) and give it a global shortcut: `Ctrl+AltGr+1` … `0` by default, up to 10.
 - Send the sound to a virtual cable to play memes in a voice chat. `Ctrl+AltGr+Backspace` stops everything.
 - `KawaGIIF.exe --fire-meme "name"` plays one from a Stream Deck. To show memes on stream, add the **KawaGIIF memes** window as a Window Capture source in OBS.
+- **Bounce** has its own hop height, timing and squash, and a party can be copies of the meme itself.
+
+**Party**
+
+- Connect Discord and turn on _Let friends fire my memes_. Friends in your voice call who also have KawaGIIF click **Join** on your Discord profile (or ask to join from their Party), see your memes with tiny previews and play them on your PC.
+- You decide who: allow someone for this call or always, deny or block them. Only people in your call can fire, when Discord says who's in it.
+- See your Discord friends, who's in your call and who's sharing, and join several friends' memeboards at once.
+- The sound reaches the call through the virtual cable, and the image shows if you share your screen.
 
 **On the desktop**
 
@@ -161,6 +169,8 @@ cd src-tauri && cargo test
 
 **Dependencies.** At runtime KawaGIIF only needs the WebView2 runtime. It is built with [Tauri 2](https://tauri.app/) (Rust + WebView2), [React 19](https://react.dev/) with TypeScript and Vite, the [`windows`](https://crates.io/crates/windows) crate for the Win32 window styles Tauri doesn't cover, [gifuct-js](https://github.com/matt-way/gifuct-js) as a GIF decoder fallback and [Motion](https://motion.dev/) for the overlay animations. The Tauri plugins are pinned to versions that match Tauri 2.11, because the `windows` crate must stay on the same version Tauri uses.
 
+**Discord.** The Discord features use the proprietary [Discord Social SDK](https://docs.discord.com/developers/discord-social-sdk/overview), which isn't in this repository. Without it everything else builds and runs, and the Party section says it isn't available. To build with it, download the SDK from the Discord Developer Portal and put `discord_partner_sdk.dll` in `src-tauri/vendor/discord/`. `npm run tauri dev` picks it up from there; for an installer add `--config src-tauri/tauri.discord.conf.json`.
+
 ## Translations
 
 Available languages: **English** and **Spanish**. Change the language in _Settings_.
@@ -175,7 +185,7 @@ Then open a PR. Machine-assisted translations are fine, see the [AI policy](#ai-
 
 ## FAQ
 **Does KawaGIIF use internet for something?**
-No telemetry, no analytics, no accounts. The only network request at the moment is the update check against this repository's GitHub releases at launch.
+No telemetry, no analytics, no accounts of its own. At launch it checks this repository's GitHub releases for updates. If you sign in with Discord, it also talks to Discord: your presence, the lobby friends join, your friends list and voice channel (read on your PC, to show who can fire), tiny previews of your memes for allowed friends, and one short message for each meme they fire. The Discord sign-in is kept encrypted for your Windows user in `discord.bin`.
 
 **Why does Windows warn me when I install it?**
 The installer isn't code-signed yet. It is built in the open by [GitHub Actions](.github/workflows/release.yml) from this repository.
@@ -219,7 +229,6 @@ AI tools are very welcome. You can use them to write code, documentation or tran
 
 Big features:
 - Add a "marketplace" to search directly images, GIFs... from many sources to download them and use it without leaving the app.
-- Add a "Discord" linked function to allow your friends to spawn memes from your memeboard in your screen on voice chat.
 
 **Settings and features**
 
@@ -233,4 +242,4 @@ Done items move to the [CHANGELOG](CHANGELOG.md).
 
 ## License
 
-KawaGIIF is released under the [MIT License](LICENSE).
+KawaGIIF is released under the [MIT License](LICENSE). Installers that include the Discord Social SDK ship it under Discord's own terms, see [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES.md).

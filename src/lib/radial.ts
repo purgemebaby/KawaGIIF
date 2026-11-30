@@ -1,4 +1,5 @@
-export type SectorId = 'storage' | 'editor' | 'memeboard' | 'settings';
+export type SectorId =
+	'storage' | 'editor' | 'memeboard' | 'party' | 'settings';
 
 interface Sector {
 	id: SectorId;
@@ -14,15 +15,17 @@ export const RING_SIZE = 420;
 export const RING_OUTER = 190;
 export const RING_INNER = 80;
 
-const SECTOR_SPAN_DEG = 90;
+const SECTOR_SPAN_DEG = 72;
 const SECTOR_GAP_DEG = 3;
 
 // Screen degrees, clockwise from +x (y down).
+// Five sectors 72° apart, Party at the top.
 const CENTRES: Record<SectorId, number> = {
-	storage: 315,
-	memeboard: 45,
-	editor: 135,
-	settings: 225,
+	party: 270,
+	storage: 342,
+	memeboard: 54,
+	editor: 126,
+	settings: 198,
 };
 
 function sectorOf(id: SectorId): Sector {
